@@ -63,7 +63,7 @@
 // Test that phase is not allowed in pure functions
 "proj.pure"() <{sym_name = "pure_with_phase", function_type = () -> ()}> ({
   ^bb0():
-    %0 = "angle.zero"() : () -> !angle.type
+    %0 = "angle.constant"() <{angle = #angle.attr<0pi>}> : () -> !angle.type
     "proj.phase"(%0) : (!angle.type) -> ()
     "proj.return"() : () -> ()
   // CHECK: Operation 'proj.phase' is not allowed in pure contexts. Context must be at least unitary

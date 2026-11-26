@@ -6,8 +6,8 @@ from xdsl.pattern_rewriter import (
     op_type_rewrite_pattern,
 )
 from xdsl.rewriter import InsertPoint
+from xdsl_quantum.dialects.angle.ops import AddAngleOp
 
-from projxdsl.dialects.angle.ops import AddOp as AngleAddOp
 from projxdsl.dialects.proj.ops import NotOp, PhaseOp, QifOp
 
 
@@ -104,8 +104,8 @@ class HoistAndMergePhasePattern(RewritePattern):
 
         if isinstance(last_op, PhaseOp) and last_op != op:
             # Merge with the phase at the end
-            add_op = AngleAddOp(last_op.angle, op.angle)
-            new_phase = PhaseOp(add_op.result)
+            add_op = AddAngleOp(last_op.angle, op.angle)
+            new_phase = PhaseOp(add_op.out)
             rewriter.replace(last_op, [new_phase, add_op], [], safe_erase=False)
             rewriter.erase(op, safe_erase=False)
         elif last_op != op:

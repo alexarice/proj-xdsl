@@ -52,8 +52,8 @@ from xdsl.traits import (
     SymbolTable,
     SymbolUserOpInterface,
 )
+from xdsl_quantum.dialects.angle.attrs import AngleType
 
-from projxdsl.dialects.angle.ops import AngleType
 from projxdsl.dialects.proj.attrs import StateAttr
 from projxdsl.dialects.proj.types import ProjectionType, QubitType
 from projxdsl.func_kind import FuncKind

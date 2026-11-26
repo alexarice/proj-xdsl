@@ -37,14 +37,14 @@ proj.pure @void_caller() {
 // Test 3: Unitary function with quantum operations
 // CHECK-LABEL: proj.unitary @phase_callee
 proj.unitary @phase_callee(%q: !proj.qubit) {
-  %0 = angle.pi
+  %0 = angle.constant<pi>
   proj.phase %0
   proj.return
 }
 
 // CHECK-LABEL: proj.unitary @phase_caller
 // CHECK-NOT: proj.call
-// CHECK: %[[PI:.*]] = angle.pi
+// CHECK: %[[PI:.*]] = angle.constant<pi>
 // CHECK: proj.phase %[[PI]]
 // CHECK: proj.return
 proj.unitary @phase_caller(%q: !proj.qubit) {

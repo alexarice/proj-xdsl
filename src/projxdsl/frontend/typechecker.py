@@ -21,8 +21,9 @@ from xdsl.rewriter import InsertPoint
 from xdsl.utils.exceptions import VerifyException
 from xdsl.utils.lexer import Span
 from xdsl.utils.scoped_dict import ScopedDict
+from xdsl_quantum.dialects.angle.attrs import AngleAttr, AngleType
+from xdsl_quantum.dialects.angle.ops import AddAngleOp, ConstantAngleOp, ScalarMultOp
 
-from projxdsl.dialects.angle.ops import AddOp, AngleType, PiOp, ScalarMultOp, ZeroOp
 from projxdsl.dialects.proj.attrs import Basis, StateAttr
 from projxdsl.dialects.proj.ops import (
     AllocOp,
@@ -343,10 +344,10 @@ class TypeChecker:
                         f"Integer literal {node.value} is not a valid angle; "
                         "only 0 is allowed",
                     )
-                result = builder.insert(ZeroOp()).result
+                result = builder.insert(ConstantAngleOp(AngleAttr(0))).out
 
             case PiExpr():
-                result = builder.insert(PiOp()).result
+                result = builder.insert(ConstantAngleOp(AngleAttr(1))).out
 
             case IdentExpr():
                 if node.name not in ctx.variables:
@@ -451,10 +452,10 @@ class TypeChecker:
 
                 match node.op:
                     case AngleOpKind.ADD:
-                        result = builder.insert(AddOp(left, right)).result
+                        result = builder.insert(AddAngleOp(left, right)).out
                     case AngleOpKind.SUB:
                         neg_right = builder.insert(ScalarMultOp(-1.0, right)).result
-                        result = builder.insert(AddOp(left, neg_right)).result
+                        result = builder.insert(AddAngleOp(left, neg_right)).out
 
             case AllocExpr():
                 if ctx.func_kind < FuncKind.MIXED:

@@ -3,7 +3,7 @@
 // CHECK-LABEL: proj.unitary @X
 // CHECK:        proj.eq %q : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:   proj.qif %[[EQ:.*]] {
-// CHECK-NEXT:     %[[PI:.*]] = angle.pi
+// CHECK-NEXT:     %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:     proj.phase %[[PI]]
 // CHECK-NEXT:   }
 // CHECK-NEXT:   proj.return	
@@ -16,7 +16,7 @@ unitary fn X(q: qubit) {
 // CHECK-LABEL: proj.unitary @Y
 // CHECK:        proj.eq %q : !proj.qubit, #proj.state<right>
 // CHECK-NEXT:   proj.qif %[[EQ:.*]] {
-// CHECK-NEXT:     %[[PI:.*]] = angle.pi
+// CHECK-NEXT:     %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:     proj.phase %[[PI]]
 // CHECK-NEXT:   }
 // CHECK-NEXT:   proj.return
@@ -29,7 +29,7 @@ unitary fn Y(q: qubit) {
 // CHECK-LABEL: proj.unitary @Z
 // CHECK:        proj.eq %q : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:   proj.qif %[[EQ:.*]] {
-// CHECK-NEXT:     %[[PI:.*]] = angle.pi
+// CHECK-NEXT:     %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:     proj.phase %[[PI]]
 // CHECK-NEXT:   }
 // CHECK-NEXT:   proj.return
@@ -42,7 +42,7 @@ unitary fn Z(q: qubit) {
 // CHECK-LABEL: proj.unitary @S
 // CHECK:        proj.eq %q : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:   proj.qif %[[EQ:.*]] {
-// CHECK-NEXT:     %[[PI:.*]] = angle.pi
+// CHECK-NEXT:     %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:     %[[ANGLE:.*]] = angle.scalar_mult 5.000000e-01, %[[PI]]
 // CHECK-NEXT:     proj.phase %[[ANGLE]]
 // CHECK-NEXT:   }
@@ -56,7 +56,7 @@ unitary fn S(q: qubit) {
 // CHECK-LABEL: proj.unitary @T
 // CHECK:        proj.eq %q : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:   proj.qif %[[EQ:.*]] {
-// CHECK-NEXT:     %[[PI:.*]] = angle.pi
+// CHECK-NEXT:     %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:     %[[ANGLE:.*]] = angle.scalar_mult 2.500000e-01, %[[PI]]
 // CHECK-NEXT:     proj.phase %[[ANGLE]]
 // CHECK-NEXT:   }
@@ -72,7 +72,7 @@ unitary fn T(q: qubit) {
 // CHECK-NEXT:   proj.eq %q : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:   proj.and %[[EQC:.*]], %[[EQQ:.*]]
 // CHECK-NEXT:   proj.qif %[[AND:.*]] {
-// CHECK-NEXT:     %[[PI:.*]] = angle.pi
+// CHECK-NEXT:     %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:     proj.phase %[[PI]]
 // CHECK-NEXT:   }
 // CHECK-NEXT:   proj.return
@@ -87,7 +87,7 @@ unitary fn CZ(c: qubit, q: qubit) {
 // CHECK-NEXT:   proj.eq %q : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:   proj.and %[[EQC:.*]], %[[EQQ:.*]]
 // CHECK-NEXT:   proj.qif %[[AND:.*]] {
-// CHECK-NEXT:     %[[PI:.*]] = angle.pi
+// CHECK-NEXT:     %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:     proj.phase %[[PI]]
 // CHECK-NEXT:   }
 // CHECK-NEXT:   proj.return
@@ -100,7 +100,7 @@ unitary fn CX(c: qubit, q: qubit) {
 // CHECK-LABEL: proj.unitary @CondX
 // CHECK:        %p = proj.eq %q : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:   proj.qif %p {
-// CHECK-NEXT:     %[[PI:.*]] = angle.pi
+// CHECK-NEXT:     %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:     proj.phase %[[PI]]
 // CHECK-NEXT:   }
 // CHECK-NEXT:   proj.return

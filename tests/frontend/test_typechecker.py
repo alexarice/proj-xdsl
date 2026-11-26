@@ -11,8 +11,9 @@ from xdsl.dialects.test import TestOp as XDSLTestOp
 from xdsl.ir import Block, Operation, SSAValue
 from xdsl.rewriter import InsertPoint
 from xdsl.utils.scoped_dict import ScopedDict
+from xdsl_quantum.dialects.angle.attrs import AngleAttr, AngleType
+from xdsl_quantum.dialects.angle.ops import AddAngleOp, ConstantAngleOp, ScalarMultOp
 
-from projxdsl.dialects.angle.ops import AddOp, AngleType, PiOp, ScalarMultOp, ZeroOp
 from projxdsl.dialects.proj.ops import (
     AllocOp,
     AndOp,
@@ -54,6 +55,17 @@ def make_angle_var() -> SSAValue:
 def make_proj_var() -> SSAValue:
     """Create a projection SSA value for testing."""
     return XDSLTestOp(result_types=[ProjectionType()]).results[0]
+
+
+def assert_angle_constant(value: SSAValue, multiple_of_pi: float) -> None:
+    """
+    Assert that an SSA value is produced by an `angle.constant` op with the given
+    multiple of pi.
+    """
+    op = value.owner
+    assert isinstance(op, ConstantAngleOp)
+    assert op.angle == AngleAttr(multiple_of_pi)
+    assert value.type == AngleType()
 
 
 def typecheck_expression(
@@ -376,7 +388,7 @@ class TestAngleExpressions:
         a = make_angle_var()
         b = make_angle_var()
         result = typecheck_expression("a + b", {"a": a, "b": b})
-        assert isinstance(result.owner, AddOp)
+        assert isinstance(result.owner, AddAngleOp)
         assert result.type == AngleType()
 
     def test_angle_scalar_mult(self):
@@ -400,7 +412,7 @@ class TestAngleExpressions:
         a = make_angle_var()
         b = make_angle_var()
         result = typecheck_expression("2.0 * a + b", {"a": a, "b": b})
-        assert isinstance(result.owner, AddOp)
+        assert isinstance(result.owner, AddAngleOp)
         assert isinstance(result.owner.lhs.owner, ScalarMultOp)
 
     def test_angle_add_type_error(self):
@@ -428,7 +440,7 @@ class TestAngleExpressions:
         a = make_angle_var()
         b = make_angle_var()
         result = typecheck_expression("a - b", {"a": a, "b": b})
-        assert isinstance(result.owner, AddOp)
+        assert isinstance(result.owner, AddAngleOp)
         assert isinstance(result.owner.rhs.owner, ScalarMultOp)
         assert result.type == AngleType()
 
@@ -438,15 +450,15 @@ class TestAngleExpressions:
         b = make_angle_var()
         c = make_angle_var()
         result = typecheck_expression("a - b + c", {"a": a, "b": b, "c": c})
-        assert isinstance(result.owner, AddOp)
-        assert isinstance(result.owner.lhs.owner, AddOp)
+        assert isinstance(result.owner, AddAngleOp)
+        assert isinstance(result.owner.lhs.owner, AddAngleOp)
 
     def test_angle_minus_binds_looser_than_scalar_mult(self):
         """Test that minus binds looser than scalar_mult."""
         a = make_angle_var()
         b = make_angle_var()
         result = typecheck_expression("2.0 * a - b", {"a": a, "b": b})
-        assert isinstance(result.owner, AddOp)
+        assert isinstance(result.owner, AddAngleOp)
         assert isinstance(result.owner.lhs.owner, ScalarMultOp)
 
     def test_angle_prefix_minus_binds_tightest(self):
@@ -454,7 +466,7 @@ class TestAngleExpressions:
         a = make_angle_var()
         b = make_angle_var()
         result = typecheck_expression("-a + b", {"a": a, "b": b})
-        assert isinstance(result.owner, AddOp)
+        assert isinstance(result.owner, AddAngleOp)
         assert isinstance(result.owner.lhs.owner, ScalarMultOp)
 
     def test_angle_prefix_minus_type_error(self):
@@ -477,7 +489,7 @@ class TestAngleExpressions:
         a = make_angle_var()
         b = make_angle_var()
         result = typecheck_expression("a - -b", {"a": a, "b": b})
-        assert isinstance(result.owner, AddOp)
+        assert isinstance(result.owner, AddAngleOp)
         assert result.owner.lhs is a
         assert isinstance(result.owner.rhs.owner, ScalarMultOp)
         inner_scalar_mult = result.owner.rhs.owner.angle
@@ -490,41 +502,38 @@ class TestAngleConstants:
     def test_pi_constant(self):
         """Test typechecking pi constant."""
         result = typecheck_expression("pi", {})
-        assert isinstance(result.owner, PiOp)
-        assert result.type == AngleType()
+        assert_angle_constant(result, 1.0)
 
     def test_pi_unicode_constant(self):
         """Test typechecking Unicode π constant."""
         result = typecheck_expression("π", {})
-        assert isinstance(result.owner, PiOp)
-        assert result.type == AngleType()
+        assert_angle_constant(result, 1.0)
 
     def test_pi_unicode_in_expression(self):
         """Test using Unicode π in expressions."""
         result = typecheck_expression("π + 0", {})
-        assert isinstance(result.owner, AddOp)
-        assert isinstance(result.owner.lhs.owner, PiOp)
-        assert isinstance(result.owner.rhs.owner, ZeroOp)
+        assert isinstance(result.owner, AddAngleOp)
+        assert_angle_constant(result.owner.lhs, 1.0)
+        assert_angle_constant(result.owner.rhs, 0.0)
 
     def test_pi_mixed_ascii_unicode(self):
         """Test mixing ASCII pi and Unicode π."""
         result = typecheck_expression("pi + π", {})
-        assert isinstance(result.owner, AddOp)
-        assert isinstance(result.owner.lhs.owner, PiOp)
-        assert isinstance(result.owner.rhs.owner, PiOp)
+        assert isinstance(result.owner, AddAngleOp)
+        assert_angle_constant(result.owner.lhs, 1.0)
+        assert_angle_constant(result.owner.rhs, 1.0)
 
     def test_zero_constant(self):
         """Test typechecking 0 constant."""
         result = typecheck_expression("0", {})
-        assert isinstance(result.owner, ZeroOp)
-        assert result.type == AngleType()
+        assert_angle_constant(result, 0.0)
 
     def test_angle_constant_in_expression(self):
         """Test using angle constants in expressions."""
         result = typecheck_expression("pi + 0", {})
-        assert isinstance(result.owner, AddOp)
-        assert isinstance(result.owner.lhs.owner, PiOp)
-        assert isinstance(result.owner.rhs.owner, ZeroOp)
+        assert isinstance(result.owner, AddAngleOp)
+        assert_angle_constant(result.owner.lhs, 1.0)
+        assert_angle_constant(result.owner.rhs, 0.0)
 
 
 class TestPhaseStatement:
@@ -542,14 +551,16 @@ class TestPhaseStatement:
         """Test typechecking ph(pi) statement."""
         ops = typecheck_statement("ph(pi)", func_kind=FuncKind.UNITARY)
         assert len(ops) == 2
-        assert isinstance(ops[0], PiOp)
+        assert isinstance(ops[0], ConstantAngleOp)
+        assert ops[0].angle == AngleAttr(1.0)
         assert isinstance(ops[1], PhaseOp)
 
     def test_phase_statement_with_zero(self):
         """Test typechecking ph(0) statement."""
         ops = typecheck_statement("ph(0)", func_kind=FuncKind.UNITARY)
         assert len(ops) == 2
-        assert isinstance(ops[0], ZeroOp)
+        assert isinstance(ops[0], ConstantAngleOp)
+        assert ops[0].angle == AngleAttr(0.0)
         assert isinstance(ops[1], PhaseOp)
 
     def test_phase_statement_type_error(self):
@@ -778,12 +789,12 @@ class TestFuncKindValidation:
     def test_phase_in_unitary_allowed(self):
         """Test that phase in unitary function is allowed."""
         ops = typecheck_statement("ph(pi)", func_kind=FuncKind.UNITARY)
-        assert len(ops) == 2  # PiOp + PhaseOp
+        assert len(ops) == 2  # ConstantAngleOp + PhaseOp
 
     def test_phase_in_mixed_allowed(self):
         """Test that phase in mixed function is allowed."""
         ops = typecheck_statement("ph(pi)", func_kind=FuncKind.MIXED)
-        assert len(ops) == 2  # PiOp + PhaseOp
+        assert len(ops) == 2  # ConstantAngleOp + PhaseOp
 
     def test_alloc_in_pure_raises_error(self):
         """Test that alloc in pure function raises error."""

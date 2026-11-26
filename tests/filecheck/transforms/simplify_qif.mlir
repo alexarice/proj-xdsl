@@ -85,14 +85,14 @@ proj.unitary @test_classical(%arg0: !proj.projection, %arg1: !proj.projection) {
 
 // Hoist classical from mixed ops
 // CHECK-LABEL: proj.unitary @test_mixed_ops
-// CHECK: %[[PI:.*]] = angle.pi
+// CHECK: %[[PI:.*]] = angle.constant<pi>
 // CHECK: proj.qif %arg0 {
 // CHECK-NEXT: proj.phase %[[PI]]
 // CHECK-NEXT: }
 // CHECK: proj.return
 proj.unitary @test_mixed_ops(%arg0: !proj.projection) {
   proj.qif %arg0 {
-    %pi = angle.pi
+    %pi = angle.constant<pi>
     proj.phase %pi
   }
   proj.return
@@ -117,13 +117,13 @@ proj.unitary @test_else_classical(%arg0: !proj.projection, %arg1: !proj.projecti
 
 // Hoist classical ops from qif
 // CHECK-LABEL: proj.unitary @test_hoist
-// CHECK: %[[PI:.*]] = angle.pi
+// CHECK: %[[PI:.*]] = angle.constant<pi>
 // CHECK: proj.qif %arg0 {
 // CHECK-NEXT: proj.phase %[[PI]]
 // CHECK-NEXT: }
 proj.unitary @test_hoist(%arg0: !proj.projection) {
   proj.qif %arg0 {
-    %pi = angle.pi
+    %pi = angle.constant<pi>
     proj.phase %pi
   }
   proj.return

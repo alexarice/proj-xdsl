@@ -50,7 +50,7 @@ func.func @test_eq_plus(%arg0: !proj.qubit) -> !proj.projection {
 }
 
 // CHECK: proj.phase %angle
-%angle = angle.zero
+%angle = angle.constant<0pi>
 proj.phase %angle
 
 // Test proj.qif with true region
@@ -154,24 +154,24 @@ proj.mixed @mixed_fn(%q: !proj.qubit) -> !proj.qubit {
 
 // Test proj.phase in unitary function
 // CHECK: proj.unitary @phase_unitary() {
-// CHECK-NEXT:   %[[ANGLE:.*]] = angle.zero
+// CHECK-NEXT:   %[[ANGLE:.*]] = angle.constant<0pi>
 // CHECK-NEXT:   proj.phase %[[ANGLE]]
 // CHECK-NEXT:   proj.return
 // CHECK-NEXT: }
 proj.unitary @phase_unitary() {
-  %angle0 = angle.zero
+  %angle0 = angle.constant<0pi>
   proj.phase %angle0
   proj.return
 }
 
 // Test proj.phase in mixed function
 // CHECK: proj.mixed @phase_mixed() {
-// CHECK-NEXT:   %[[ANGLE:.*]] = angle.zero
+// CHECK-NEXT:   %[[ANGLE:.*]] = angle.constant<0pi>
 // CHECK-NEXT:   proj.phase %[[ANGLE]]
 // CHECK-NEXT:   proj.return
 // CHECK-NEXT: }
 proj.mixed @phase_mixed() {
-  %angle1 = angle.zero
+  %angle1 = angle.constant<0pi>
   proj.phase %angle1
   proj.return
 }

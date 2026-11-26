@@ -77,15 +77,15 @@ func.func @test_phase_merge(%arg0: !proj.projection, %a1: !angle.type, %a2: !ang
 }
 
 // Test: Hoist phase operations to the end (after angle ops, merged first)
-// Note: angle.pi ops are eliminated by DCE since they're Pure and unused
+// Note: angle.constant ops are eliminated by DCE since they're Pure and unused
 // CHECK-LABEL: func.func @test_phase_hoist
 // CHECK: %[[SUM:.*]] = angle.add
 // CHECK-NEXT: proj.phase %[[SUM]]
 func.func @test_phase_hoist(%arg0: !proj.projection, %a1: !angle.type, %a2: !angle.type) {
   proj.qif %arg0 {
-    %pi = angle.pi
+    %pi = angle.constant<pi>
     proj.phase %a1
-    %pi2 = angle.pi
+    %pi2 = angle.constant<pi>
     proj.phase %a2
   }
   func.return
@@ -114,7 +114,7 @@ func.func @test_phase_multi_merge(%arg0: !proj.projection, %a1: !angle.type, %a2
 func.func @test_phase_before_terminator(%arg0: !proj.projection, %a1: !angle.type) {
   proj.qif %arg0 {
     proj.phase %a1
-    %pi = angle.pi
+    %pi = angle.constant<pi>
   }
   func.return
 }
