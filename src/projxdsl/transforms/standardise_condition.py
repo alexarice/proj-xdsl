@@ -28,16 +28,15 @@ from projxdsl.dialects.proj.ops import AndOp, NotOp, OrOp
 
 
 class OrPattern(RewritePattern):
-    """Rewrite `lhs || rhs` as `not(not(lhs) && not(rhs))`."""
+    """Rewrite `a || b || ...` as `not(not(a) && not(b) && ...)`."""
 
     @op_type_rewrite_pattern
     def match_and_rewrite(self, op: OrOp, rewriter: PatternRewriter, /):
         rewriter.insertion_point = InsertPoint.before(op)
 
-        lhs = rewriter.insert(NotOp(op.lhs)).result
-        rhs = rewriter.insert(NotOp(op.rhs)).result
+        negated = [rewriter.insert(NotOp(operand)).result for operand in op.operands]
 
-        and_op = rewriter.insert(AndOp(lhs, rhs))
+        and_op = rewriter.insert(AndOp(*negated))
         not_op = rewriter.insert(NotOp(and_op.result))
 
         rewriter.replace_all_uses_with(op.result, not_op.result, safe_erase=False)

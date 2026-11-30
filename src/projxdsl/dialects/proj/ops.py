@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import abc
 from collections.abc import Sequence
 from typing import ClassVar
 
@@ -34,7 +35,6 @@ from xdsl.ir import (
 from xdsl.irdl import (
     IRDLOperation,
     irdl_op_definition,
-    irdl_to_attr_constraint,
     operand_def,
     prop_def,
     region_def,
@@ -171,9 +171,6 @@ class AllowedInFuncKinds(OpTrait):
             )
 
 
-ProjectionConstr = irdl_to_attr_constraint(ProjectionType)
-
-
 @irdl_op_definition
 class NotOp(IRDLOperation, HasFolderInterface):
     """Negation operation for projections."""
@@ -197,58 +194,41 @@ class NotOp(IRDLOperation, HasFolderInterface):
         return (inner.input,)
 
 
+class VariadicLogicOp(IRDLOperation, abc.ABC):
+    """
+    Base class for the variadic logical connectives.
+    """
+
+    args = var_operand_def(ProjectionType)
+    result = result_def(ProjectionType)
+
+    traits = traits_def(Pure())
+
+    assembly_format = "$args attr-dict"
+
+    def __init__(self, *args: SSAValue):
+        super().__init__(operands=[args], result_types=[ProjectionType()])
+
+
 @irdl_op_definition
-class AndOp(IRDLOperation):
+class AndOp(VariadicLogicOp):
     """Conjunction operation for projections."""
 
     name = "proj.and"
 
-    lhs = operand_def(ProjectionType)
-    rhs = operand_def(ProjectionType)
-    result = result_def(ProjectionType)
-
-    traits = traits_def(Pure())
-
-    assembly_format = "$lhs `,` $rhs attr-dict"
-
-    def __init__(self, lhs: SSAValue, rhs: SSAValue):
-        super().__init__(operands=[lhs, rhs], result_types=[ProjectionType()])
-
 
 @irdl_op_definition
-class OrOp(IRDLOperation):
+class OrOp(VariadicLogicOp):
     """Disjunction operation for projections."""
 
     name = "proj.or"
 
-    lhs = operand_def(ProjectionType)
-    rhs = operand_def(ProjectionType)
-    result = result_def(ProjectionType)
-
-    traits = traits_def(Pure())
-
-    assembly_format = "$lhs `,` $rhs attr-dict"
-
-    def __init__(self, lhs: SSAValue, rhs: SSAValue):
-        super().__init__(operands=[lhs, rhs], result_types=[ProjectionType()])
-
 
 @irdl_op_definition
-class XorOp(IRDLOperation):
+class XorOp(VariadicLogicOp):
     """Exclusive-or operation for projections."""
 
     name = "proj.xor"
-
-    lhs = operand_def(ProjectionType)
-    rhs = operand_def(ProjectionType)
-    result = result_def(ProjectionType)
-
-    traits = traits_def(Pure())
-
-    assembly_format = "$lhs `,` $rhs attr-dict"
-
-    def __init__(self, lhs: SSAValue, rhs: SSAValue):
-        super().__init__(operands=[lhs, rhs], result_types=[ProjectionType()])
 
 
 @irdl_op_definition

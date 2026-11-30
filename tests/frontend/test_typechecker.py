@@ -236,7 +236,7 @@ class TestAndOperator:
         assert isinstance(result.owner, AndOp)
         assert result.type == ProjectionType()
         # First operand should be wrapped in FromBool
-        assert isinstance(result.owner.lhs.owner, FromBoolOp)
+        assert isinstance(result.owner.args[0].owner, FromBoolOp)
 
 
 class TestOrOperator:
@@ -275,7 +275,7 @@ class TestOrOperator:
         assert isinstance(result.owner, OrOp)
         assert result.type == ProjectionType()
         # First operand should be wrapped in FromBool
-        assert isinstance(result.owner.lhs.owner, FromBoolOp)
+        assert isinstance(result.owner.args[0].owner, FromBoolOp)
 
 
 class TestXorOperator:
@@ -314,7 +314,7 @@ class TestXorOperator:
         assert isinstance(result.owner, XorOp)
         assert result.type == ProjectionType()
         # First operand should be wrapped in FromBool
-        assert isinstance(result.owner.lhs.owner, FromBoolOp)
+        assert isinstance(result.owner.args[0].owner, FromBoolOp)
 
 
 class TestEqOperator:
@@ -369,14 +369,14 @@ class TestComplexExpressions:
         result = typecheck_expression("!p && q == |0> || r", {"p": p, "q": q, "r": r})
         assert isinstance(result.owner, OrOp)
         assert result.type == ProjectionType()
-        and_op = result.owner.lhs
+        and_op = result.owner.args[0]
         assert isinstance(and_op.owner, AndOp)
-        from_bool_op = and_op.owner.lhs.owner
-        assert isinstance(from_bool_op, FromBoolOp)
-        assert isinstance(from_bool_op.input.owner, XOrIOp)
-        eq_op = and_op.owner.rhs
+        from_bool_op = and_op.owner.args[0]
+        assert isinstance(from_bool_op.owner, FromBoolOp)
+        assert isinstance(from_bool_op.owner.input.owner, XOrIOp)
+        eq_op = and_op.owner.args[1]
         assert isinstance(eq_op.owner, EqOp)
-        r_from_bool = result.owner.rhs.owner
+        r_from_bool = result.owner.args[1].owner
         assert isinstance(r_from_bool, FromBoolOp)
 
 

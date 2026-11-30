@@ -29,6 +29,44 @@ func.func @test_xor(%arg0: !proj.projection, %arg1: !proj.projection) -> !proj.p
   func.return %0 : !proj.projection
 }
 
+// Variadic forms: the connectives accept any number of operands.
+func.func @test_and_variadic(%a: !proj.projection, %b: !proj.projection, %c: !proj.projection, %d: !proj.projection) {
+  // CHECK: %0 = proj.and %a, %b, %c, %d
+  // CHECK-GENERIC: %[[AV:.*]] = "proj.and"(%[[V0:.*]], %[[V1:.*]], %[[V2:.*]], %[[V3:.*]]) : (!proj.projection, !proj.projection, !proj.projection, !proj.projection) -> !proj.projection
+  %0 = proj.and %a, %b, %c, %d
+  func.return
+}
+
+func.func @test_or_variadic(%a: !proj.projection, %b: !proj.projection, %c: !proj.projection) {
+  // CHECK: %0 = proj.or %a, %b, %c
+  // CHECK-GENERIC: %[[OV:.*]] = "proj.or"(%[[V4:.*]], %[[V5:.*]], %[[V6:.*]]) : (!proj.projection, !proj.projection, !proj.projection) -> !proj.projection
+  %0 = proj.or %a, %b, %c
+  func.return
+}
+
+func.func @test_xor_variadic(%a: !proj.projection, %b: !proj.projection, %c: !proj.projection) {
+  // CHECK: %0 = proj.xor %a, %b, %c
+  // CHECK-GENERIC: %[[XV:.*]] = "proj.xor"(%[[V7:.*]], %[[V8:.*]], %[[V9:.*]]) : (!proj.projection, !proj.projection, !proj.projection) -> !proj.projection
+  %0 = proj.xor %a, %b, %c
+  func.return
+}
+
+// Degenerate arities round-trip, so corner cases can be represented in the IR
+// until a fold removes them.
+func.func @test_and_single(%a: !proj.projection) {
+  // CHECK: %0 = proj.and %a
+  // CHECK-GENERIC: %[[AS:.*]] = "proj.and"(%[[V10:.*]]) : (!proj.projection) -> !proj.projection
+  %0 = proj.and %a
+  func.return
+}
+
+func.func @test_or_empty(%a: !proj.projection) {
+  // CHECK: %0 = proj.or
+  // CHECK-GENERIC: %[[OE:.*]] = "proj.or"() : () -> !proj.projection
+  %0 = proj.or
+  func.return
+}
+
 func.func @test_from_bool(%arg0: i1) -> !proj.projection {
   // CHECK: %0 = proj.from_bool %arg0
   // CHECK-GENERIC: %[[F0:.*]] = "proj.from_bool"(%[[B0:.*]]) : (i1) -> !proj.projection
