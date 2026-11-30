@@ -56,6 +56,21 @@ proj.unitary @neg_above(%arg0: !proj.projection, %arg1: !proj.projection, %a: !a
   proj.return
 }
 
+// A negated projection becomes an exclusive-or with true
+// CHECK-LABEL: proj.unitary @not_eq
+// CHECK-NOT:     proj.not
+// CHECK:         %[[NT:.*]] = proj.constant true
+// CHECK-NEXT:    %[[NE:.*]] = proj.xor %[[NT]], %e
+// CHECK:         proj.qif %[[NE]] {
+proj.unitary @not_eq(%arg0: !proj.qubit, %a: !angle.type) {
+  %e = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
+  %n = proj.not %e
+  proj.qif %n {
+    proj.phase %a
+  }
+  proj.return
+}
+
 // A bare negation becomes an exclusive-or with true
 // CHECK-LABEL: proj.unitary @bare_not
 // CHECK-NOT:     proj.not

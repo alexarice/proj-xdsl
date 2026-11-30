@@ -171,31 +171,37 @@ class NotProjectionPattern(RewritePattern):
 
 class XorProjectionPattern(RewritePattern):
     """
-    Push an exclusive-or with true into a projection onto a ket state.
+    Fold an exclusive-or of projections into the complementary state.
 
     Converts:
-      true xor (q == |0>)  =>  q == |1>
+      true xor (q == |0>)                     =>  q == |1>
+      true xor (q == |1>) xor (q2 == |+>)     =>  (q == |0>) xor (q2 == |+>)
 
-    `true xor x` is the negation of `x`, so this has the same effect as
-    `NotProjectionPattern` once negations are written as exclusive-ors.
+    `true xor x` is the negation of `x`, and negating a projection onto a state
+    projects onto the other state in the same basis. Only one operand of the
+    chain is negated, so exactly one projection is complemented and the rest
+    are kept as they are.
     """
 
     @op_type_rewrite_pattern
     def match_and_rewrite(self, op: XorOp, rewriter: PatternRewriter, /):
-        if len(op.args) != 2:
+        if not op.args:
             return
 
-        lhs, rhs = op.args
-        if ConstantLike.get_constant_value(lhs) is None:
-            return
-        if ConstantLike.get_constant_value(lhs) != IntegerAttr.from_bool(True):
+        if ConstantLike.get_constant_value(op.args[0]) != IntegerAttr.from_bool(True):
             return
 
-        eq = rhs.owner
-        if not isinstance(eq, EqOp):
-            return
+        for index, arg in enumerate(op.args[1:], start=1):
+            eq = arg.owner
+            if not isinstance(eq, EqOp):
+                continue
 
-        rewriter.replace(op, EqOp(eq.qubit, StateAttr(eq.state.data.complement())))
+            flipped = EqOp(eq.qubit, StateAttr(eq.state.data.complement()))
+            # The leading `true` is consumed by the negation, so it is dropped,
+            # and the complemented projection takes the place of the original.
+            new_args = [*op.args[1:index], flipped.result, *op.args[index + 1 :]]
+            rewriter.replace(op, [flipped, XorOp(*new_args)])
+            return
 
 
 class SwapEmptyThenWithElsePattern(RewritePattern):

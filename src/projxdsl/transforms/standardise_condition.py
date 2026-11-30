@@ -28,7 +28,13 @@ from xdsl.pattern_rewriter import (
 from xdsl.rewriter import InsertPoint
 from xdsl.traits import ConstantLike
 
-from projxdsl.dialects.proj.ops import AndOp, ConstantOp, NotOp, OrOp, XorOp
+from projxdsl.dialects.proj.ops import (
+    AndOp,
+    ConstantOp,
+    NotOp,
+    OrOp,
+    XorOp,
+)
 
 
 class NotPattern(RewritePattern):

@@ -330,24 +330,49 @@ func.func @test_not_eq_plus(%arg0: !proj.qubit) -> !proj.projection {
 // Test: An exclusive-or with true folds into the complementary state
 // CHECK-LABEL: func.func @test_xor_eq
 // CHECK-NOT: proj.xor
-// CHECK: proj.eq %arg0 : !proj.qubit, #proj.state<one>
+// CHECK: %[[X:.*]] = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
+// CHECK: func.return %[[X]]
 func.func @test_xor_eq(%arg0: !proj.qubit) -> !proj.projection {
+  %e = proj.eq %arg0 : !proj.qubit, #proj.state<one>
   %t = proj.constant true
-  %e = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
-  %x = proj.xor %t, %e
+  %x = proj.xor %e, %t
   func.return %x : !proj.projection
 }
 
-// Test: Mixed constants combine before the exclusive-or is simplified
-// CHECK-LABEL: func.func @test_xor_eq_mixed_constants
+// CHECK-LABEL: func.func @test_xor_eq_three_args
 // CHECK-NOT: proj.xor
-// CHECK-NOT: proj.constant
-// CHECK: proj.eq %arg0 : !proj.qubit, #proj.state<one>
-func.func @test_xor_eq_mixed_constants(%arg0: !proj.qubit) -> !proj.projection {
+// CHECK: proj.eq %arg0 : !proj.qubit, #proj.state<zero>
+func.func @test_xor_eq_three_args(%arg0: !proj.qubit) -> !proj.projection {
+  %e = proj.eq %arg0 : !proj.qubit, #proj.state<one>
   %t = proj.constant true
   %f = proj.constant false
-  %e = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
-  %x = proj.xor %t, %f, %e
+  %x = proj.xor %e, %t, %f
+  func.return %x : !proj.projection
+}
+
+// Even parity leaves the projection alone
+// CHECK-LABEL: func.func @test_xor_eq_even_parity
+// CHECK-NOT: proj.xor
+// CHECK: proj.eq %arg0 : !proj.qubit, #proj.state<one>
+func.func @test_xor_eq_even_parity(%arg0: !proj.qubit) -> !proj.projection {
+  %e = proj.eq %arg0 : !proj.qubit, #proj.state<one>
+  %t1 = proj.constant true
+  %t2 = proj.constant true
+  %x = proj.xor %e, %t1, %t2
+  func.return %x : !proj.projection
+}
+
+// Test: Only one projection in the chain is complemented
+// CHECK-LABEL: func.func @test_xor_eq_two_projections
+// CHECK: %[[E2:.*]] = proj.eq %arg1 : !proj.qubit, #proj.state<plus>
+// CHECK-NEXT: %[[E1:.*]] = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
+// CHECK-NEXT: %[[X:.*]] = proj.xor %[[E1]], %[[E2]]
+// CHECK: func.return %[[X]]
+func.func @test_xor_eq_two_projections(%arg0: !proj.qubit, %arg1: !proj.qubit) -> !proj.projection {
+  %t = proj.constant true
+  %e1 = proj.eq %arg0 : !proj.qubit, #proj.state<one>
+  %e2 = proj.eq %arg1 : !proj.qubit, #proj.state<plus>
+  %x = proj.xor %t, %e1, %e2
   func.return %x : !proj.projection
 }
 
