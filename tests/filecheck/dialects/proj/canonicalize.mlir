@@ -64,10 +64,9 @@ func.func @test_nonempty_true_empty_false(%arg0: !proj.projection, %a: !angle.ty
   func.return
 }
 
-// Test: Fold a double negation away
+// Test: Fold a double negation away, leaving no negation behind
 // CHECK-LABEL: func.func @test_double_not
-// CHECK-NEXT: %[[N:.*]] = proj.not %arg0
-// CHECK-NEXT: func.return %arg0
+// CHECK-NEXT: func.return %arg0 : !proj.projection
 // CHECK-NEXT: }
 func.func @test_double_not(%arg0: !proj.projection) -> !proj.projection {
   %0 = proj.not %arg0

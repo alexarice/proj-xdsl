@@ -51,6 +51,7 @@ from xdsl.traits import (
     IsolatedFromAbove,
     IsTerminator,
     NoTerminator,
+    Pure,
     SymbolOpInterface,
     SymbolTable,
     SymbolUserOpInterface,
@@ -182,6 +183,8 @@ class NotOp(IRDLOperation, HasFolderInterface):
     input = operand_def(ProjectionType)
     result = result_def(ProjectionType)
 
+    traits = traits_def(Pure())
+
     assembly_format = "$input attr-dict"
 
     def __init__(self, input: SSAValue):
@@ -204,6 +207,8 @@ class AndOp(IRDLOperation):
     rhs = operand_def(ProjectionType)
     result = result_def(ProjectionType)
 
+    traits = traits_def(Pure())
+
     assembly_format = "$lhs `,` $rhs attr-dict"
 
     def __init__(self, lhs: SSAValue, rhs: SSAValue):
@@ -219,6 +224,8 @@ class OrOp(IRDLOperation):
     lhs = operand_def(ProjectionType)
     rhs = operand_def(ProjectionType)
     result = result_def(ProjectionType)
+
+    traits = traits_def(Pure())
 
     assembly_format = "$lhs `,` $rhs attr-dict"
 
@@ -236,6 +243,8 @@ class XorOp(IRDLOperation):
     rhs = operand_def(ProjectionType)
     result = result_def(ProjectionType)
 
+    traits = traits_def(Pure())
+
     assembly_format = "$lhs `,` $rhs attr-dict"
 
     def __init__(self, lhs: SSAValue, rhs: SSAValue):
@@ -250,6 +259,8 @@ class FromBoolOp(IRDLOperation):
 
     input = operand_def(i1)
     result = result_def(ProjectionType)
+
+    traits = traits_def(Pure())
 
     assembly_format = "$input attr-dict"
 

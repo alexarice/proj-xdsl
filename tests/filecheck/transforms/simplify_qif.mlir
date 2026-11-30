@@ -71,14 +71,29 @@ proj.unitary @test_else_multi(%arg0: !proj.projection, %a1: !angle.type, %a2: !a
   proj.return
 }
 
-// Hoist classical ops (empty qif removed)
+// Hoist classical ops (empty qif removed). The hoisted `and` is dead, so it is
+// now removed too.
 // CHECK-LABEL: proj.unitary @test_classical
-// CHECK: %[[AND:.*]] = proj.and %arg0, %arg1
 // CHECK-NOT: proj.qif
+// CHECK-NOT: proj.and
 // CHECK: proj.return
 proj.unitary @test_classical(%arg0: !proj.projection, %arg1: !proj.projection) {
   proj.qif %arg0 {
     %and = proj.and %arg0, %arg1
+  }
+  proj.return
+}
+
+// Hoist classical ops whose result is used
+// CHECK-LABEL: proj.mixed @test_classical_used
+// CHECK: %[[AND:.*]] = proj.and %arg0, %arg1
+// CHECK: %[[MEAS:.*]] = proj.measure %[[AND]]
+// CHECK-NOT: proj.qif
+// CHECK: proj.return
+proj.mixed @test_classical_used(%arg0: !proj.projection, %arg1: !proj.projection) {
+  proj.qif %arg0 {
+    %and = proj.and %arg0, %arg1
+    proj.measure %and
   }
   proj.return
 }
@@ -98,14 +113,14 @@ proj.unitary @test_mixed_ops(%arg0: !proj.projection) {
   proj.return
 }
 
-// Split else and hoist classical (empty qif removed)
+// Split else and hoist classical (empty qif and dead op removed)
 // CHECK-LABEL: proj.unitary @test_else_classical
 // CHECK: proj.qif %arg0 {
 // CHECK-NEXT: proj.phase %a1
 // CHECK-NEXT: }
-// CHECK: %[[NOT:.*]] = proj.not %arg0
-// CHECK-NOT: proj.qif %[[NOT]]
-// CHECK: %[[AND:.*]] = proj.and %arg0, %arg1
+// CHECK-NOT: proj.qif
+// CHECK-NOT: proj.and
+// CHECK: proj.return
 proj.unitary @test_else_classical(%arg0: !proj.projection, %arg1: !proj.projection, %a1: !angle.type) {
   proj.qif %arg0 {
     proj.phase %a1
