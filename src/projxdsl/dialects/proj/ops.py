@@ -175,7 +175,7 @@ class AllowedInFuncKinds(OpTrait):
 
 
 @irdl_op_definition
-class NotOp(IRDLOperation, HasFolderInterface):
+class NotOp(IRDLOperation, HasFolderInterface, HasCanonicalizationPatternsInterface):
     """Negation operation for projections."""
 
     name = "proj.not"
@@ -195,6 +195,12 @@ class NotOp(IRDLOperation, HasFolderInterface):
         if not isinstance(inner, NotOp):
             return None
         return (inner.input,)
+
+    @classmethod
+    def get_canonicalization_patterns(cls) -> tuple[RewritePattern, ...]:
+        from projxdsl.dialects.proj.canonicalize import NotProjectionPattern
+
+        return (NotProjectionPattern(),)
 
 
 class VariadicLogicOp(
@@ -290,9 +296,14 @@ class XorOp(VariadicLogicOp):
         from projxdsl.dialects.proj.canonicalize import (
             MergeNestedLogicPattern,
             SimplifyXorConstantsPattern,
+            XorProjectionPattern,
         )
 
-        return (MergeNestedLogicPattern(), SimplifyXorConstantsPattern())
+        return (
+            MergeNestedLogicPattern(),
+            SimplifyXorConstantsPattern(),
+            XorProjectionPattern(),
+        )
 
 
 @irdl_op_definition

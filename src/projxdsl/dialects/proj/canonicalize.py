@@ -1,5 +1,6 @@
 """Projection dialect canonicalization patterns."""
 
+from xdsl.dialects.builtin import IntegerAttr
 from xdsl.ir import SSAValue
 from xdsl.pattern_rewriter import (
     PatternRewriter,
@@ -10,9 +11,11 @@ from xdsl.rewriter import InsertPoint
 from xdsl.traits import ConstantLike
 from xdsl_quantum.dialects.angle.ops import AddAngleOp
 
+from projxdsl.dialects.proj.attrs import StateAttr
 from projxdsl.dialects.proj.ops import (
     AndOp,
     ConstantOp,
+    EqOp,
     NotOp,
     OrOp,
     PhaseOp,
@@ -144,6 +147,55 @@ class SimplifyXorConstantsPattern(RewritePattern):
 
         true = ConstantOp(True)
         rewriter.replace(op, [true, XorOp(true.result, *operands)])
+
+
+class NotProjectionPattern(RewritePattern):
+    """
+    Push a negation into a projection onto a ket state.
+
+    Converts:
+      not(q == |0>)  =>  q == |1>
+
+    Negating a projection onto a state projects onto the other state in the
+    same basis, which removes the negation entirely.
+    """
+
+    @op_type_rewrite_pattern
+    def match_and_rewrite(self, op: NotOp, rewriter: PatternRewriter, /):
+        eq = op.input.owner
+        if not isinstance(eq, EqOp):
+            return
+
+        rewriter.replace(op, EqOp(eq.qubit, StateAttr(eq.state.data.complement())))
+
+
+class XorProjectionPattern(RewritePattern):
+    """
+    Push an exclusive-or with true into a projection onto a ket state.
+
+    Converts:
+      true xor (q == |0>)  =>  q == |1>
+
+    `true xor x` is the negation of `x`, so this has the same effect as
+    `NotProjectionPattern` once negations are written as exclusive-ors.
+    """
+
+    @op_type_rewrite_pattern
+    def match_and_rewrite(self, op: XorOp, rewriter: PatternRewriter, /):
+        if len(op.args) != 2:
+            return
+
+        lhs, rhs = op.args
+        if ConstantLike.get_constant_value(lhs) is None:
+            return
+        if ConstantLike.get_constant_value(lhs) != IntegerAttr.from_bool(True):
+            return
+
+        eq = rhs.owner
+        if not isinstance(eq, EqOp):
+            return
+
+        rewriter.replace(op, EqOp(eq.qubit, StateAttr(eq.state.data.complement())))
 
 
 class SwapEmptyThenWithElsePattern(RewritePattern):

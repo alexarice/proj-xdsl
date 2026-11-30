@@ -307,6 +307,37 @@ func.func @test_from_bool_false() -> !proj.projection {
   func.return %0 : !proj.projection
 }
 
+// Test: A negation of a projection folds into the complementary state
+// CHECK-LABEL: func.func @test_not_eq
+// CHECK-NOT: proj.not
+// CHECK: %[[E:.*]] = proj.eq %arg0 : !proj.qubit, #proj.state<one>
+// CHECK: func.return %[[E]]
+func.func @test_not_eq(%arg0: !proj.qubit) -> !proj.projection {
+  %e = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
+  %n = proj.not %e
+  func.return %n : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_not_eq_plus
+// CHECK-NOT: proj.not
+// CHECK: proj.eq %arg0 : !proj.qubit, #proj.state<minus>
+func.func @test_not_eq_plus(%arg0: !proj.qubit) -> !proj.projection {
+  %e = proj.eq %arg0 : !proj.qubit, #proj.state<plus>
+  %n = proj.not %e
+  func.return %n : !proj.projection
+}
+
+// Test: An exclusive-or with true folds into the complementary state
+// CHECK-LABEL: func.func @test_xor_eq
+// CHECK-NOT: proj.xor
+// CHECK: proj.eq %arg0 : !proj.qubit, #proj.state<one>
+func.func @test_xor_eq(%arg0: !proj.qubit) -> !proj.projection {
+  %t = proj.constant true
+  %e = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
+  %x = proj.xor %t, %e
+  func.return %x : !proj.projection
+}
+
 // Test: Merge consecutive phase operations
 // CHECK-LABEL: func.func @test_phase_merge
 // CHECK: %[[SUM:.*]] = angle.add

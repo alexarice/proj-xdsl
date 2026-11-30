@@ -1,5 +1,7 @@
 """Projection dialect attributes."""
 
+from __future__ import annotations
+
 from enum import auto
 
 from xdsl.dialects.utils import EnumAttribute
@@ -37,6 +39,28 @@ class State(StrEnum):
             case State.LEFT | State.RIGHT:
                 return Basis.Y
 
+    def complement(self) -> State:
+        """
+        Get the other state in the same basis.
+
+        Projecting onto one state and negating that projection is the same as
+        projecting onto its complement, so this lets a negation be folded into
+        the projection.
+        """
+        match self:
+            case State.ZERO:
+                return State.ONE
+            case State.ONE:
+                return State.ZERO
+            case State.PLUS:
+                return State.MINUS
+            case State.MINUS:
+                return State.PLUS
+            case State.LEFT:
+                return State.RIGHT
+            case State.RIGHT:
+                return State.LEFT
+
 
 @irdl_attr_definition
 class StateAttr(EnumAttribute[State]):
@@ -45,27 +69,27 @@ class StateAttr(EnumAttribute[State]):
     name = "proj.state"
 
     @classmethod
-    def ZERO(cls) -> "StateAttr":
+    def ZERO(cls) -> StateAttr:
         return StateAttr(State.ZERO)
 
     @classmethod
-    def ONE(cls) -> "StateAttr":
+    def ONE(cls) -> StateAttr:
         return StateAttr(State.ONE)
 
     @classmethod
-    def PLUS(cls) -> "StateAttr":
+    def PLUS(cls) -> StateAttr:
         return StateAttr(State.PLUS)
 
     @classmethod
-    def MINUS(cls) -> "StateAttr":
+    def MINUS(cls) -> StateAttr:
         return StateAttr(State.MINUS)
 
     @classmethod
-    def LEFT(cls) -> "StateAttr":
+    def LEFT(cls) -> StateAttr:
         return StateAttr(State.LEFT)
 
     @classmethod
-    def RIGHT(cls) -> "StateAttr":
+    def RIGHT(cls) -> StateAttr:
         return StateAttr(State.RIGHT)
 
     @classmethod
