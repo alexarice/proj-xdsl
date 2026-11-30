@@ -1,4 +1,4 @@
-// RUN: xdsl-opt %s -p standardise-condition | filecheck %s
+// RUN: xdsl-opt %s -p legalise-xor-and | filecheck %s
 
 // De Morgan: lhs || rhs becomes true xor ((true xor lhs) && (true xor rhs)).
 // CHECK-LABEL: proj.unitary @simple

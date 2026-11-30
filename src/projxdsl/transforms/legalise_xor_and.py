@@ -66,7 +66,7 @@ class OrPattern(RewritePattern):
         rewriter.replace(op, [ConstantOp(True), XorOp(true, and_op.result)])
 
 
-class StandardiseConditionPass(ModulePass):
+class LegaliseXorAndPass(ModulePass):
     """
     Remove every `proj.or` and `proj.not` from the module.
 
@@ -82,7 +82,7 @@ class StandardiseConditionPass(ModulePass):
     This is a step towards lowering `proj.qif`.
     """
 
-    name = "standardise-condition"
+    name = "legalise-xor-and"
 
     def apply(self, ctx: Context, op: ModuleOp) -> None:
         PatternRewriteWalker(
