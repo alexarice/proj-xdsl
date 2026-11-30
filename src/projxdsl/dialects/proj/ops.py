@@ -18,7 +18,10 @@ from xdsl.dialects.utils import (
     parse_func_op_like,
     print_func_op_like,
 )
-from xdsl.interfaces import HasCanonicalizationPatternsInterface
+from xdsl.interfaces import (
+    HasCanonicalizationPatternsInterface,
+    HasFolderInterface,
+)
 from xdsl.ir import (
     Attribute,
     Block,
@@ -171,7 +174,7 @@ ProjectionConstr = irdl_to_attr_constraint(ProjectionType)
 
 
 @irdl_op_definition
-class NotOp(IRDLOperation):
+class NotOp(IRDLOperation, HasFolderInterface):
     """Negation operation for projections."""
 
     name = "proj.not"
@@ -183,6 +186,12 @@ class NotOp(IRDLOperation):
 
     def __init__(self, input: SSAValue):
         super().__init__(operands=[input], result_types=[ProjectionType()])
+
+    def fold(self) -> Sequence[SSAValue] | None:
+        inner = self.input.owner
+        if not isinstance(inner, NotOp):
+            return None
+        return (inner.input,)
 
 
 @irdl_op_definition

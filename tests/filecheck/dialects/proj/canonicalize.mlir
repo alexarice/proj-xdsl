@@ -64,6 +64,36 @@ func.func @test_nonempty_true_empty_false(%arg0: !proj.projection, %a: !angle.ty
   func.return
 }
 
+// Test: Fold a double negation away
+// CHECK-LABEL: func.func @test_double_not
+// CHECK-NEXT: %[[N:.*]] = proj.not %arg0
+// CHECK-NEXT: func.return %arg0
+// CHECK-NEXT: }
+func.func @test_double_not(%arg0: !proj.projection) -> !proj.projection {
+  %0 = proj.not %arg0
+  %1 = proj.not %0
+  func.return %1 : !proj.projection
+}
+
+// Test: A single negation is not folded away
+// CHECK-LABEL: func.func @test_single_not
+// CHECK: %[[NOT:.*]] = proj.not %arg0
+// CHECK: func.return %[[NOT]] : !proj.projection
+func.func @test_single_not(%arg0: !proj.projection) -> !proj.projection {
+  %0 = proj.not %arg0
+  func.return %0 : !proj.projection
+}
+
+// Test: Fold a triple negation down to a single one
+// CHECK-LABEL: func.func @test_triple_not
+// CHECK: %[[NOT:.*]] = proj.not %arg0
+// CHECK: func.return {{.*}} : !proj.projection
+func.func @test_triple_not(%arg0: !proj.projection) -> !proj.projection {
+  %0 = proj.not %arg0
+  %1 = proj.not %0
+  %2 = proj.not %1
+  func.return %2 : !proj.projection
+}
 // Test: Merge consecutive phase operations
 // CHECK-LABEL: func.func @test_phase_merge
 // CHECK: %[[SUM:.*]] = angle.add

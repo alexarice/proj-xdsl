@@ -16,7 +16,15 @@ def get_all_passes() -> dict[str, Callable[[], type[ModulePass]]]:
 
         return SimplifyQifPass
 
+    def get_standardise_condition():
+        from projxdsl.transforms.standardise_condition import (
+            StandardiseConditionPass,
+        )
+
+        return StandardiseConditionPass
+
     return {
         "func-inline": get_func_inline,
         "simplify-qif": get_simplify_qif,
+        "standardise-condition": get_standardise_condition,
     }
