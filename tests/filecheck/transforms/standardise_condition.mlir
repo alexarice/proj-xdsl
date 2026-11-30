@@ -1,13 +1,15 @@
 // RUN: xdsl-opt %s -p standardise-condition | filecheck %s
 
-// De Morgan: lhs || rhs becomes not(not(lhs) && not(rhs)).
+// De Morgan: lhs || rhs becomes true xor ((true xor lhs) && (true xor rhs)).
 // CHECK-LABEL: proj.unitary @simple
-// CHECK-NEXT:    %[[NLHS:.*]] = proj.not %arg0
-// CHECK-NEXT:    %[[NRHS:.*]] = proj.not %arg1
+// CHECK-NEXT:    %[[T:.*]] = proj.constant true
+// CHECK-NEXT:    %[[NLHS:.*]] = proj.xor %[[T]], %arg0
+// CHECK-NEXT:    %[[NRHS:.*]] = proj.xor %[[T]], %arg1
 // CHECK-NEXT:    %[[AND:.*]] = proj.and %[[NLHS]], %[[NRHS]]
-// CHECK-NEXT:    %[[NOT:.*]] = proj.not %[[AND]]
+// CHECK-NEXT:    %[[NOT:.*]] = proj.xor %[[T]], %[[AND]]
 // CHECK-NEXT:    proj.qif %[[NOT]] {
 // CHECK-NOT:     proj.or
+// CHECK-NOT:     proj.not
 proj.unitary @simple(%arg0: !proj.projection, %arg1: !proj.projection, %a: !angle.type) {
   %0 = proj.or %arg0, %arg1
   proj.qif %0 {
@@ -16,14 +18,18 @@ proj.unitary @simple(%arg0: !proj.projection, %arg1: !proj.projection, %a: !angl
   proj.return
 }
 
-// An operand that is already a negation is folded, leaving the operand itself.
-// The unused `proj.not %arg0` left behind is removed by DCE.
+// An operand that is already a negation becomes an exclusive-or with true.
 // CHECK-LABEL: proj.unitary @pre_negated
-// CHECK:         %[[NRHS:.*]] = proj.not %arg1
-// CHECK-NEXT:    %[[AND:.*]] = proj.and %arg0, %[[NRHS]]
-// CHECK-NEXT:    %[[NOT:.*]] = proj.not %[[AND]]
+// CHECK:         %[[T0:.*]] = proj.constant true
+// CHECK-NEXT:    %[[NOTED:.*]] = proj.xor %[[T0]], %arg0
+// CHECK-NEXT:    %[[T:.*]] = proj.constant true
+// CHECK-NEXT:    %[[NLHS:.*]] = proj.xor %[[T]], %[[NOTED]]
+// CHECK-NEXT:    %[[NRHS:.*]] = proj.xor %[[T]], %arg1
+// CHECK-NEXT:    %[[AND:.*]] = proj.and %[[NLHS]], %[[NRHS]]
+// CHECK-NEXT:    %[[NOT:.*]] = proj.xor %[[T]], %[[AND]]
 // CHECK-NEXT:    proj.qif %[[NOT]] {
 // CHECK-NOT:     proj.or
+// CHECK-NOT:     proj.not
 proj.unitary @pre_negated(%arg0: !proj.projection, %arg1: !proj.projection, %a: !angle.type) {
   %0 = proj.not %arg0
   %1 = proj.or %0, %arg1
@@ -33,18 +39,32 @@ proj.unitary @pre_negated(%arg0: !proj.projection, %arg1: !proj.projection, %a: 
   proj.return
 }
 
-// A negation above the disjunction is folded with the one introduced by the
-// rewrite, so the condition is the plain conjunction of negations.
+// A negation above the disjunction becomes an exclusive-or with true.
 // CHECK-LABEL: proj.unitary @neg_above
-// CHECK-NEXT:    %[[NLHS:.*]] = proj.not %arg0
-// CHECK-NEXT:    %[[NRHS:.*]] = proj.not %arg1
+// CHECK:         %[[T:.*]] = proj.constant true
+// CHECK:         %[[NLHS:.*]] = proj.xor %[[T]], %arg0
+// CHECK-NEXT:    %[[NRHS:.*]] = proj.xor %[[T]], %arg1
 // CHECK-NEXT:    %[[AND:.*]] = proj.and %[[NLHS]], %[[NRHS]]
-// CHECK:         proj.qif %[[AND]] {
+// CHECK:         proj.qif
 // CHECK-NOT:     proj.or
 proj.unitary @neg_above(%arg0: !proj.projection, %arg1: !proj.projection, %a: !angle.type) {
   %0 = proj.or %arg0, %arg1
   %1 = proj.not %0
   proj.qif %1 {
+    proj.phase %a
+  }
+  proj.return
+}
+
+// A bare negation becomes an exclusive-or with true
+// CHECK-LABEL: proj.unitary @bare_not
+// CHECK-NOT:     proj.not
+// CHECK:         %[[T:.*]] = proj.constant true
+// CHECK-NEXT:    %[[X:.*]] = proj.xor %[[T]], %arg0
+// CHECK:         proj.qif %[[X]] {
+proj.unitary @bare_not(%arg0: !proj.projection, %a: !angle.type) {
+  %0 = proj.not %arg0
+  proj.qif %0 {
     proj.phase %a
   }
   proj.return

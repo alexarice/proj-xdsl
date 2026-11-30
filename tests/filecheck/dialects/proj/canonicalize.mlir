@@ -228,11 +228,12 @@ func.func @test_or_true(%arg0: !proj.projection) -> !proj.projection {
   func.return %0 : !proj.projection
 }
 
-// Test: A true constant inverts an exclusive-or
+// Test: A true constant inverts an exclusive-or, staying an exclusive-or
 // CHECK-LABEL: func.func @test_xor_true
-// CHECK-NOT: proj.xor
-// CHECK: %[[N:.*]] = proj.not %arg0
-// CHECK: func.return %[[N]]
+// CHECK-NOT: proj.not
+// CHECK: %[[T:.*]] = proj.constant true
+// CHECK-NEXT: %[[X:.*]] = proj.xor %[[T]], %arg0
+// CHECK: func.return %[[X]]
 func.func @test_xor_true(%arg0: !proj.projection) -> !proj.projection {
   %c = proj.constant true
   %0 = proj.xor %c, %arg0
@@ -240,10 +241,10 @@ func.func @test_xor_true(%arg0: !proj.projection) -> !proj.projection {
 }
 
 // CHECK-LABEL: func.func @test_xor_true_multi
-// CHECK-NOT: proj.constant
-// CHECK: %[[X:.*]] = proj.xor %arg0, %arg1
-// CHECK-NEXT: %[[NM:.*]] = proj.not %[[X]]
-// CHECK: func.return %[[NM]]
+// CHECK-NOT: proj.not
+// CHECK: %[[T:.*]] = proj.constant true
+// CHECK-NEXT: %[[X:.*]] = proj.xor %[[T]], %arg0, %arg1
+// CHECK: func.return %[[X]]
 func.func @test_xor_true_multi(%arg0: !proj.projection, %arg1: !proj.projection) -> !proj.projection {
   %c = proj.constant true
   %0 = proj.xor %c, %arg0, %arg1

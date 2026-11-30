@@ -225,20 +225,6 @@ class VariadicLogicOp(
     false, as the identity element of their respective algebras.
     """
 
-    @classmethod
-    @abc.abstractmethod
-    def simplify_constants(
-        cls, constants: Sequence[bool], operands: Sequence[SSAValue]
-    ) -> Sequence[Operation]:
-        """
-        Build the operations replacing this one once its constants are known.
-
-        `constants` holds the values of the constant operands and `operands`
-        the remaining ones. Together they determine the result, which the last
-        returned operation produces.
-        """
-        ...
-
     def __init__(self, *args: SSAValue):
         super().__init__(operands=[args], result_types=[ProjectionType()])
 
@@ -251,15 +237,6 @@ class VariadicLogicOp(
             case _:
                 return None
 
-    @classmethod
-    def get_canonicalization_patterns(cls) -> tuple[RewritePattern, ...]:
-        from projxdsl.dialects.proj.canonicalize import (
-            MergeNestedLogicPattern,
-            SimplifyConstantsPattern,
-        )
-
-        return (MergeNestedLogicPattern(), SimplifyConstantsPattern())
-
 
 @irdl_op_definition
 class AndOp(VariadicLogicOp):
@@ -271,14 +248,13 @@ class AndOp(VariadicLogicOp):
     NULLARY_VALUE: ClassVar[bool] = True
 
     @classmethod
-    def simplify_constants(
-        cls, constants: Sequence[bool], operands: Sequence[SSAValue]
-    ) -> Sequence[Operation]:
-        # A false constant makes the whole conjunction false.
-        if not all(constants):
-            return (ConstantOp(False),)
-        # All constants are true, so they have no effect.
-        return (cls(*operands),)
+    def get_canonicalization_patterns(cls) -> tuple[RewritePattern, ...]:
+        from projxdsl.dialects.proj.canonicalize import (
+            MergeNestedLogicPattern,
+            SimplifyAndConstantsPattern,
+        )
+
+        return (MergeNestedLogicPattern(), SimplifyAndConstantsPattern())
 
 
 @irdl_op_definition
@@ -291,14 +267,13 @@ class OrOp(VariadicLogicOp):
     NULLARY_VALUE: ClassVar[bool] = False
 
     @classmethod
-    def simplify_constants(
-        cls, constants: Sequence[bool], operands: Sequence[SSAValue]
-    ) -> Sequence[Operation]:
-        # A true constant makes the whole disjunction true.
-        if any(constants):
-            return (ConstantOp(True),)
-        # All constants are false, so they have no effect.
-        return (cls(*operands),)
+    def get_canonicalization_patterns(cls) -> tuple[RewritePattern, ...]:
+        from projxdsl.dialects.proj.canonicalize import (
+            MergeNestedLogicPattern,
+            SimplifyOrConstantsPattern,
+        )
+
+        return (MergeNestedLogicPattern(), SimplifyOrConstantsPattern())
 
 
 @irdl_op_definition
@@ -311,15 +286,13 @@ class XorOp(VariadicLogicOp):
     NULLARY_VALUE: ClassVar[bool] = False
 
     @classmethod
-    def simplify_constants(
-        cls, constants: Sequence[bool], operands: Sequence[SSAValue]
-    ) -> Sequence[Operation]:
-        # Exclusive-or has no absorbing element, so a constant either has no
-        # effect or inverts what is left.
-        inner = cls(*operands)
-        if sum(constants) % 2 == 0:
-            return (inner,)
-        return (inner, NotOp(inner.result))
+    def get_canonicalization_patterns(cls) -> tuple[RewritePattern, ...]:
+        from projxdsl.dialects.proj.canonicalize import (
+            MergeNestedLogicPattern,
+            SimplifyXorConstantsPattern,
+        )
+
+        return (MergeNestedLogicPattern(), SimplifyXorConstantsPattern())
 
 
 @irdl_op_definition

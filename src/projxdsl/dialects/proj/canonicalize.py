@@ -11,10 +11,14 @@ from xdsl.traits import ConstantLike
 from xdsl_quantum.dialects.angle.ops import AddAngleOp
 
 from projxdsl.dialects.proj.ops import (
+    AndOp,
+    ConstantOp,
     NotOp,
+    OrOp,
     PhaseOp,
     QifOp,
     VariadicLogicOp,
+    XorOp,
 )
 
 
@@ -46,38 +50,100 @@ class MergeNestedLogicPattern(RewritePattern):
         rewriter.replace(op, type(op)(*flattened))
 
 
-class SimplifyConstantsPattern(RewritePattern):
+def _split_constants(
+    op: VariadicLogicOp,
+) -> tuple[list[bool], list[SSAValue]]:
+    """Split the operands of a connective into constant values and the rest."""
+    constants: list[bool] = []
+    operands: list[SSAValue] = []
+    for arg in op.args:
+        constant = ConstantLike.get_constant_value(arg)
+        if constant is None:
+            operands.append(arg)
+        else:
+            constants.append(bool(constant))
+    return constants, operands
+
+
+class SimplifyAndConstantsPattern(RewritePattern):
     """
-    Fold the constant operands of a connective away.
+    Fold the constant operands of a conjunction away.
 
     Converts:
-      and(constant<true>, a)        =>  a
-      and(constant<false>, a)       =>  constant<false>
-      or(constant<false>, a)        =>  a
-      or(constant<true>, a)         =>  constant<true>
-      xor(constant<false>, a)       =>  a
-      xor(constant<true>, a)        =>  not a
-
-    Each connective knows how to combine its constant operands with the rest,
-    so the pattern only has to split them apart.
+      and(constant<true>, a)   =>  a
+      and(constant<false>, a)  =>  constant<false>
     """
 
     @op_type_rewrite_pattern
-    def match_and_rewrite(self, op: VariadicLogicOp, rewriter: PatternRewriter, /):
-        constants: list[bool] = []
-        operands: list[SSAValue] = []
-
-        for arg in op.args:
-            constant = ConstantLike.get_constant_value(arg)
-            if constant is None:
-                operands.append(arg)
-            else:
-                constants.append(bool(constant))
-
+    def match_and_rewrite(self, op: AndOp, rewriter: PatternRewriter, /):
+        constants, operands = _split_constants(op)
         if not constants:
             return
 
-        rewriter.replace(op, type(op).simplify_constants(constants, operands))
+        # A false constant makes the whole conjunction false.
+        if not all(constants):
+            rewriter.replace(op, ConstantOp(False))
+            return
+
+        # Any other constant is true, and so has no effect.
+        rewriter.replace(op, AndOp(*operands))
+
+
+class SimplifyOrConstantsPattern(RewritePattern):
+    """
+    Fold the constant operands of a disjunction away.
+
+    Converts:
+      or(constant<false>, a)  =>  a
+      or(constant<true>, a)   =>  constant<true>
+    """
+
+    @op_type_rewrite_pattern
+    def match_and_rewrite(self, op: OrOp, rewriter: PatternRewriter, /):
+        constants, operands = _split_constants(op)
+        if not constants:
+            return
+
+        # A true constant makes the whole disjunction true.
+        if any(constants):
+            rewriter.replace(op, ConstantOp(True))
+            return
+
+        # Any other constant is false, and so has no effect.
+        rewriter.replace(op, OrOp(*operands))
+
+
+class SimplifyXorConstantsPattern(RewritePattern):
+    """
+    Fold the constant operands of an exclusive-or away.
+
+    Converts:
+      xor(constant<false>, a)  =>  a
+      xor(constant<true>, a)   =>  true xor a
+
+    Exclusive-or has no absorbing element, so a constant can only be the
+    identity or invert what is left. The inversion stays an exclusive-or with
+    true, keeping conditions free of negations.
+    """
+
+    @op_type_rewrite_pattern
+    def match_and_rewrite(self, op: XorOp, rewriter: PatternRewriter, /):
+        constants, operands = _split_constants(op)
+        if not constants:
+            return
+
+        # An even number of true constants has no net effect.
+        if sum(constants) % 2 == 0:
+            rewriter.replace(op, XorOp(*operands))
+            return
+
+        # `true xor x` already having its constant first is canonical, so
+        # rewriting it again would loop.
+        if ConstantLike.get_constant_value(op.args[0]) is not None:
+            return
+
+        true = ConstantOp(True)
+        rewriter.replace(op, [true, XorOp(true.result, *operands)])
 
 
 class SwapEmptyThenWithElsePattern(RewritePattern):
