@@ -799,7 +799,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "xdsl", specifier = "~=0.77.0" },
-    { name = "xdsl-quantum", git = "https://github.com/xdslproject/xdsl-quantum" },
+    { name = "xdsl-quantum", specifier = "~=0.1.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -1104,8 +1104,12 @@ wheels = [
 
 [[package]]
 name = "xdsl-quantum"
-version = "0.1.dev272+gd7b39c572"
-source = { git = "https://github.com/xdslproject/xdsl-quantum#d7b39c5721fd9374f47a8378c309cdac16119d5f" }
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "xdsl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2e/01/7054ecfecdd5e5bf0e5fd0b4a8f0e26a2f03287ea2a932c1ea802cd36a47/xdsl_quantum-0.1.0.tar.gz", hash = "sha256:5747217dfbb4787f29c46744c808e62117cb3320437c76cdf6f653642c6e7a2a", size = 96458, upload-time = "2026-11-29T20:11:58.149Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/10/8e/bf23923759ff0c19c28a9c420e431a00ab9748dc95299d6a2a300b50e896/xdsl_quantum-0.1.0-py3-none-any.whl", hash = "sha256:724070d6439011147c896da46bcdebccb3189ba72ee3053bd73b648ba9c67a02", size = 23169, upload-time = "2026-11-29T20:11:56.874Z" },
 ]

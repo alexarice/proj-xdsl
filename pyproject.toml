@@ -23,7 +23,7 @@ classifiers = [
 dynamic = [ "version" ]
 dependencies = [
   "xdsl~=0.77.0",
-  "xdsl-quantum",
+  "xdsl-quantum~=0.1.0",
 ]
 urls."Issue Tracker" = "https://github.com/alexarice/proj-paper/issues"
 urls."Source Code" = "https://github.com/alexarice/proj-paper"
@@ -46,9 +46,6 @@ docs = [
 
 [tool.hatch]
 version.source = "vcs"
-
-[tool.uv]
-sources.xdsl-quantum = { git = "https://github.com/xdslproject/xdsl-quantum" }
 
 [tool.ruff]
 # Support Python 3.11+.
