@@ -84,6 +84,22 @@ proj.unitary @test_classical(%arg0: !proj.projection, %arg1: !proj.projection) {
   proj.return
 }
 
+// Ops with memory effects are not hoisted. `test.op` is not pure, so it stays
+// inside the qif.
+// CHECK-LABEL: proj.mixed @no_hoist_impure
+// CHECK: proj.qif %arg0 {
+// CHECK-NEXT: %[[UNKNOWN:.*]] = "test.op"() : () -> i1
+proj.mixed @no_hoist_impure(%arg0: !proj.projection, %a: !angle.type) {
+  proj.qif %arg0 {
+    %m = "test.op"() : () -> i1
+    proj.phase %a
+    proj.qif %arg0 {
+      proj.phase %a
+    }
+  }
+  proj.return
+}
+
 // Hoist classical ops whose result is used
 // CHECK-LABEL: proj.mixed @test_classical_used
 // CHECK: %[[AND:.*]] = proj.and %arg0, %arg1

@@ -14,6 +14,7 @@ from xdsl.pattern_rewriter import (
     op_type_rewrite_pattern,
 )
 from xdsl.rewriter import InsertPoint
+from xdsl.traits import is_side_effect_free
 
 from projxdsl.dialects.proj.ops import AndOp, NotOp, PhaseOp, QifOp
 
@@ -28,14 +29,12 @@ def has_only_quantum_ops(region: Region) -> bool:
     return True
 
 
-def is_classical_op(op: Operation) -> bool:
-    """Check if an operation is classical (not phase or qif)."""
-    return not isinstance(op, PhaseOp | QifOp)
-
-
 def can_hoist(op: Operation, region: Region) -> bool:
     """Check if an operation can be hoisted out of a qif region."""
-    if not is_classical_op(op):
+    if isinstance(op, PhaseOp | QifOp):
+        return False
+
+    if not is_side_effect_free(op):
         return False
 
     for operand in op.operands:

@@ -298,6 +298,8 @@ class EqOp(IRDLOperation):
     state = prop_def(StateAttr)
     result = result_def(ProjectionType)
 
+    traits = traits_def(Pure())
+
     assembly_format = "$qubit `:` type($qubit) `,` qualified($state) attr-dict"
 
     def __init__(self, qubit: SSAValue, state: StateAttr):
