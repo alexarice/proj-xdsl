@@ -68,7 +68,7 @@ typecheck: uv-installed
 	uv run basedpyright $(shell git diff --staged --name-only  -- '*.py')
 
 .PHONY: tests-functional
-tests: pytest filecheck ## run functional tests
+tests-functional: pytest filecheck ## run functional tests
 
 .PHONY: tests
 tests: tests-functional typecheck ## run all tests
@@ -79,8 +79,13 @@ docs: uv-installed ## Build and serve documentation
 	uv run mkdocs build
 
 .PHONY: sync
-sync:
-	uvx sync-template sync ## sync repository to xdsl-template
+sync: ## Sync from template repository
+	@if ! git remote get-url template >/dev/null 2>&1; then \
+		git remote add template https://github.com/xdslproject/xdsl-template; \
+	fi
+	git fetch template
+	git merge-recursive $$(cat .template-sync-point) -- HEAD template/main
+	git rev-parse template/main > .template-sync-point
 
 .PHONY: clean-caches
 clean-caches: ## Delete various cashes
