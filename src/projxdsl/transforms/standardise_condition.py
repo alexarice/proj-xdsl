@@ -1,20 +1,3 @@
-"""
-Standardise conditions to use only xor and and.
-
-This is a step towards lowering `proj.qif`, which will eventually only support a
-small set of condition forms. After this pass, only `proj.xor`, `proj.and` and
-constants remain: no `proj.or` or `proj.not` is left in the IR.
-
-Disjunction is expressed with De Morgan's law:
-
-    lhs || rhs  =>  not(not(lhs) && not(rhs))
-
-Negations are then written as exclusive-or with true, since `not(x)` is exactly
-`true xor x`:
-
-    lhs || rhs  =>  true xor ((true xor lhs) && (true xor rhs))
-"""
-
 from xdsl.context import Context
 from xdsl.dialects.builtin import ModuleOp
 from xdsl.passes import ModulePass
@@ -84,7 +67,20 @@ class OrPattern(RewritePattern):
 
 
 class StandardiseConditionPass(ModulePass):
-    """Replace disjunctions with negations and conjunctions."""
+    """
+    Remove every `proj.or` and `proj.not` from the module.
+
+    Disjunctions are rewritten with De Morgan's law:
+
+        lhs || rhs  =>  true xor ((true xor lhs) && (true xor rhs))
+
+    and negations as exclusive-or with true, since `not(x)` is `true xor x`.
+    Afterwards only `proj.and`, `proj.xor` and constants remain, wherever the
+    boolean operations were used (qif conditions, measures, returns, nested
+    under other boolean operations).
+
+    This is a step towards lowering `proj.qif`.
+    """
 
     name = "standardise-condition"
 
