@@ -7,9 +7,11 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 from xdsl.dialects.builtin import (
+    I1,
     ArrayAttr,
     FlatSymbolRefAttrConstr,
     FunctionType,
+    IntegerAttr,
     StringAttr,
     SymbolNameConstraint,
     SymbolRefAttr,
@@ -47,6 +49,7 @@ from xdsl.parser import Parser
 from xdsl.pattern_rewriter import RewritePattern
 from xdsl.printer import Printer
 from xdsl.traits import (
+    ConstantLike,
     HasParent,
     IsolatedFromAbove,
     IsTerminator,
@@ -251,6 +254,26 @@ class FromBoolOp(IRDLOperation):
 
     def __init__(self, input: SSAValue):
         super().__init__(operands=[input], result_types=[ProjectionType()])
+
+
+@irdl_op_definition
+class ConstantOp(IRDLOperation):
+    """Constant projection, either the always-true or the always-false one."""
+
+    name = "proj.constant"
+
+    value = prop_def(IntegerAttr[I1])
+    result = result_def(ProjectionType)
+
+    traits = traits_def(Pure(), ConstantLike())
+
+    assembly_format = "$value attr-dict"
+
+    def __init__(self, value: IntegerAttr[I1]):
+        super().__init__(
+            properties={"value": value},
+            result_types=[ProjectionType()],
+        )
 
 
 @irdl_op_definition

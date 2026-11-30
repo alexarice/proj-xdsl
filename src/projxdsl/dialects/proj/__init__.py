@@ -7,6 +7,7 @@ from .ops import (
     AllocOp,
     AndOp,
     CallOp,
+    ConstantOp,
     EqOp,
     FromBoolOp,
     MeasureOp,
@@ -27,6 +28,7 @@ Proj = Dialect(
     "proj",
     [
         AllocOp,
+        ConstantOp,
         NotOp,
         AndOp,
         OrOp,

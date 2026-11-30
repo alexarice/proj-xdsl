@@ -74,6 +74,16 @@ func.func @test_from_bool(%arg0: i1) -> !proj.projection {
   func.return %0 : !proj.projection
 }
 
+func.func @test_constant() -> !proj.projection {
+  // CHECK: %[[T0:.*]] = proj.constant true
+  // CHECK-GENERIC: %[[GT0:.*]] = "proj.constant"() <{value = true}> : () -> !proj.projection
+  // CHECK: %[[F1:.*]] = proj.constant false
+  // CHECK-GENERIC: %[[GF0:.*]] = "proj.constant"() <{value = false}> : () -> !proj.projection
+  %t = proj.constant true
+  %f = proj.constant false
+  func.return %t : !proj.projection
+}
+
 // Test proj.eq with different states
 func.func @test_eq_zero(%arg0: !proj.qubit) -> !proj.projection {
   // CHECK: %0 = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
