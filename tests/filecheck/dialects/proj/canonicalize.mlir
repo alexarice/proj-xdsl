@@ -93,6 +93,31 @@ func.func @test_triple_not(%arg0: !proj.projection) -> !proj.projection {
   %2 = proj.not %1
   func.return %2 : !proj.projection
 }
+// Test: A single-operand connective folds to its operand
+// CHECK-LABEL: func.func @test_single_arg_and
+// CHECK-NOT: proj.and
+// CHECK: func.return %arg0
+func.func @test_single_arg_and(%arg0: !proj.projection) -> !proj.projection {
+  %0 = proj.and %arg0
+  func.return %0 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_single_arg_or
+// CHECK-NOT: proj.or
+// CHECK: func.return %arg0
+func.func @test_single_arg_or(%arg0: !proj.projection) -> !proj.projection {
+  %0 = proj.or %arg0
+  func.return %0 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_single_arg_xor
+// CHECK-NOT: proj.xor
+// CHECK: func.return %arg0
+func.func @test_single_arg_xor(%arg0: !proj.projection) -> !proj.projection {
+  %0 = proj.xor %arg0
+  func.return %0 : !proj.projection
+}
+
 // Test: Merge consecutive phase operations
 // CHECK-LABEL: func.func @test_phase_merge
 // CHECK: %[[SUM:.*]] = angle.add

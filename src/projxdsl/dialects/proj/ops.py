@@ -194,7 +194,7 @@ class NotOp(IRDLOperation, HasFolderInterface):
         return (inner.input,)
 
 
-class VariadicLogicOp(IRDLOperation, abc.ABC):
+class VariadicLogicOp(IRDLOperation, HasFolderInterface, abc.ABC):
     """
     Base class for the variadic logical connectives.
     """
@@ -208,6 +208,11 @@ class VariadicLogicOp(IRDLOperation, abc.ABC):
 
     def __init__(self, *args: SSAValue):
         super().__init__(operands=[args], result_types=[ProjectionType()])
+
+    def fold(self) -> Sequence[SSAValue] | None:
+        if len(self.args) != 1:
+            return None
+        return (self.args[0],)
 
 
 @irdl_op_definition
