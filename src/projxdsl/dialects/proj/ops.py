@@ -200,6 +200,11 @@ class NotOp(IRDLOperation, HasFolderInterface):
 class VariadicLogicOp(IRDLOperation, HasFolderInterface, abc.ABC):
     """
     Base class for the variadic logical connectives.
+
+    Any arity is allowed, including zero and one operand, so that intermediate
+    corner cases can be represented in the IR. These are folded away: a
+    single-operand connective folds to that operand, and a nullary one folds to
+    the constant given by `NULLARY_VALUE`.
     """
 
     args = var_operand_def(ProjectionType)
@@ -209,13 +214,26 @@ class VariadicLogicOp(IRDLOperation, HasFolderInterface, abc.ABC):
 
     assembly_format = "$args attr-dict"
 
+    NULLARY_VALUE: ClassVar[bool]
+    """
+    The projection the connective folds to when it has no operands.
+
+    Each connective has its own convention for the empty case: an empty
+    conjunction is vacuously true, while an empty disjunction or exclusive-or is
+    false, as the identity element of their respective algebras.
+    """
+
     def __init__(self, *args: SSAValue):
         super().__init__(operands=[args], result_types=[ProjectionType()])
 
-    def fold(self) -> Sequence[SSAValue] | None:
-        if len(self.args) != 1:
-            return None
-        return (self.args[0],)
+    def fold(self) -> Sequence[SSAValue | Attribute] | None:
+        match len(self.args):
+            case 0:
+                return (IntegerAttr.from_bool(self.NULLARY_VALUE),)
+            case 1:
+                return (self.args[0],)
+            case _:
+                return None
 
 
 @irdl_op_definition
@@ -224,12 +242,18 @@ class AndOp(VariadicLogicOp):
 
     name = "proj.and"
 
+    # The empty conjunction is vacuously true.
+    NULLARY_VALUE: ClassVar[bool] = True
+
 
 @irdl_op_definition
 class OrOp(VariadicLogicOp):
     """Disjunction operation for projections."""
 
     name = "proj.or"
+
+    # The empty disjunction is vacuously false.
+    NULLARY_VALUE: ClassVar[bool] = False
 
 
 @irdl_op_definition
@@ -238,9 +262,12 @@ class XorOp(VariadicLogicOp):
 
     name = "proj.xor"
 
+    # Exclusive-or is addition modulo two, whose identity is zero.
+    NULLARY_VALUE: ClassVar[bool] = False
+
 
 @irdl_op_definition
-class FromBoolOp(IRDLOperation):
+class FromBoolOp(IRDLOperation, HasFolderInterface):
     """Cast operation from boolean to projection."""
 
     name = "proj.from_bool"
@@ -254,6 +281,14 @@ class FromBoolOp(IRDLOperation):
 
     def __init__(self, input: SSAValue):
         super().__init__(operands=[input], result_types=[ProjectionType()])
+
+    def fold(self) -> Sequence[Attribute] | None:
+        # A runtime boolean stays a `from_bool`; only known constants become
+        # constant projections.
+        value = ConstantLike.get_constant_value(self.input)
+        if value is None:
+            return None
+        return (value,)
 
 
 @irdl_op_definition

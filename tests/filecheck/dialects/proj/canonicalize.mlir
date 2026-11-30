@@ -118,6 +118,57 @@ func.func @test_single_arg_xor(%arg0: !proj.projection) -> !proj.projection {
   func.return %0 : !proj.projection
 }
 
+// Test: A nullary conjunction folds to `true`
+// CHECK-LABEL: func.func @test_nullary_and
+// CHECK-NOT: proj.and
+// CHECK: %[[T:.*]] = proj.constant true
+// CHECK: func.return %[[T]]
+func.func @test_nullary_and() -> !proj.projection {
+  %0 = proj.and
+  func.return %0 : !proj.projection
+}
+
+// Test: A nullary disjunction folds to `false`
+// CHECK-LABEL: func.func @test_nullary_or
+// CHECK-NOT: proj.or
+// CHECK: %[[F:.*]] = proj.constant false
+// CHECK: func.return %[[F]]
+func.func @test_nullary_or() -> !proj.projection {
+  %0 = proj.or
+  func.return %0 : !proj.projection
+}
+
+// Test: A nullary exclusive-or folds to `false`
+// CHECK-LABEL: func.func @test_nullary_xor
+// CHECK-NOT: proj.xor
+// CHECK: %[[XF:.*]] = proj.constant false
+// CHECK: func.return %[[XF]]
+func.func @test_nullary_xor() -> !proj.projection {
+  %0 = proj.xor
+  func.return %0 : !proj.projection
+}
+
+// Test: `from_bool` of a constant folds to a constant projection
+// CHECK-LABEL: func.func @test_from_bool_true
+// CHECK-NOT: proj.from_bool
+// CHECK: %[[BT:.*]] = proj.constant true
+// CHECK: func.return %[[BT]]
+func.func @test_from_bool_true() -> !proj.projection {
+  %c = arith.constant true
+  %0 = proj.from_bool %c
+  func.return %0 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_from_bool_false
+// CHECK-NOT: proj.from_bool
+// CHECK: %[[BF:.*]] = proj.constant false
+// CHECK: func.return %[[BF]]
+func.func @test_from_bool_false() -> !proj.projection {
+  %c = arith.constant false
+  %0 = proj.from_bool %c
+  func.return %0 : !proj.projection
+}
+
 // Test: Merge consecutive phase operations
 // CHECK-LABEL: func.func @test_phase_merge
 // CHECK: %[[SUM:.*]] = angle.add
