@@ -23,8 +23,14 @@ def get_all_passes() -> dict[str, Callable[[], type[ModulePass]]]:
 
         return LegaliseXorAndPass
 
+    def get_lower_qif_xor():
+        from projxdsl.transforms.lower_qif_xor import LowerQifXorPass
+
+        return LowerQifXorPass
+
     return {
         "func-inline": get_func_inline,
         "simplify-qif": get_simplify_qif,
         "legalise-xor-and": get_legalise_xor_and,
+        "lower-qif-xor": get_lower_qif_xor,
     }
