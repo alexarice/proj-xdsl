@@ -140,9 +140,9 @@ class SimplifyXorConstantsPattern(RewritePattern):
             rewriter.replace(op, XorOp(*operands))
             return
 
-        # `true xor x` already having its constant first is canonical, so
-        # rewriting it again would loop.
-        if ConstantLike.get_constant_value(op.args[0]) is not None:
+        # `true xor x` is already canonical, so rewriting it again would loop.
+        # The other constants have been combined into the single odd one.
+        if len(constants) == 1 and ConstantLike.get_constant_value(op.args[0]):
             return
 
         true = ConstantOp(True)

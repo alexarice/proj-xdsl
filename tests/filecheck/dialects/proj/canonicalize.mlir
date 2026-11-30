@@ -338,6 +338,19 @@ func.func @test_xor_eq(%arg0: !proj.qubit) -> !proj.projection {
   func.return %x : !proj.projection
 }
 
+// Test: Mixed constants combine before the exclusive-or is simplified
+// CHECK-LABEL: func.func @test_xor_eq_mixed_constants
+// CHECK-NOT: proj.xor
+// CHECK-NOT: proj.constant
+// CHECK: proj.eq %arg0 : !proj.qubit, #proj.state<one>
+func.func @test_xor_eq_mixed_constants(%arg0: !proj.qubit) -> !proj.projection {
+  %t = proj.constant true
+  %f = proj.constant false
+  %e = proj.eq %arg0 : !proj.qubit, #proj.state<zero>
+  %x = proj.xor %t, %f, %e
+  func.return %x : !proj.projection
+}
+
 // Test: Merge consecutive phase operations
 // CHECK-LABEL: func.func @test_phase_merge
 // CHECK: %[[SUM:.*]] = angle.add
