@@ -1,14 +1,85 @@
 """Projection dialect canonicalization patterns."""
 
+from xdsl.ir import SSAValue
 from xdsl.pattern_rewriter import (
     PatternRewriter,
     RewritePattern,
     op_type_rewrite_pattern,
 )
 from xdsl.rewriter import InsertPoint
+from xdsl.traits import ConstantLike
 from xdsl_quantum.dialects.angle.ops import AddAngleOp
 
-from projxdsl.dialects.proj.ops import NotOp, PhaseOp, QifOp
+from projxdsl.dialects.proj.ops import (
+    ConstantOp,
+    NotOp,
+    PhaseOp,
+    QifOp,
+    VariadicLogicOp,
+)
+
+
+class MergeNestedLogicPattern(RewritePattern):
+    """
+    Flatten an operand that is the same connective as its parent.
+
+    Converts:
+      and(a, and(b, c))  =>  and(a, b, c)
+
+    Flattening makes every term of the connective visible in one operand list,
+    so later patterns can reason about all of them at once.
+    """
+
+    @op_type_rewrite_pattern
+    def match_and_rewrite(self, op: VariadicLogicOp, rewriter: PatternRewriter, /):
+        if not any(type(arg.owner) is type(op) for arg in op.args):
+            return
+
+        flattened: list[SSAValue] = []
+        for arg in op.args:
+            owner = arg.owner
+            if type(owner) is type(op):
+                assert isinstance(owner, VariadicLogicOp)
+                flattened.extend(owner.args)
+            else:
+                flattened.append(arg)
+
+        rewriter.replace(op, type(op)(*flattened))
+
+
+class SortConstantsFirstPattern(RewritePattern):
+    """
+    Merge the constant operands of a connective into one, and move it first.
+
+    Converts:
+      and(a, constant<true>, constant<true>)  =>  and(constant<true>, a)
+      and(a, constant<true>, b)               =>  and(constant<true>, a, b)
+
+    A canonical operand order lets later patterns match constants in a fixed
+    position. The relative order of the remaining operands is preserved.
+    """
+
+    @op_type_rewrite_pattern
+    def match_and_rewrite(self, op: VariadicLogicOp, rewriter: PatternRewriter, /):
+        constants: list[bool] = []
+        others: list[SSAValue] = []
+        leading_constant = False
+
+        for index, arg in enumerate(op.args):
+            constant = ConstantLike.get_constant_value(arg)
+            if constant is None:
+                others.append(arg)
+                continue
+            constants.append(bool(constant))
+            if index == 0:
+                leading_constant = True
+
+        if not constants or leading_constant and len(constants) == 1:
+            return
+
+        merged = rewriter.insert(ConstantOp(type(op).combine_constants(constants)))
+
+        rewriter.replace(op, type(op)(merged.result, *others))
 
 
 class SwapEmptyThenWithElsePattern(RewritePattern):

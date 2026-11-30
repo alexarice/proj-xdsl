@@ -148,6 +148,83 @@ func.func @test_nullary_xor() -> !proj.projection {
   func.return %0 : !proj.projection
 }
 
+// Test: A connective operand that is the same connective is flattened in
+// CHECK-LABEL: func.func @test_merge_nested_and
+// CHECK-NEXT: %[[F:.*]] = proj.and %arg0, %arg1, %arg2, %arg3
+// CHECK-NEXT: func.return %[[F]]
+func.func @test_merge_nested_and(%arg0: !proj.projection, %arg1: !proj.projection, %arg2: !proj.projection, %arg3: !proj.projection) -> !proj.projection {
+  %0 = proj.and %arg1, %arg2
+  %1 = proj.and %arg0, %0
+  %2 = proj.and %1, %arg3
+  func.return %2 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_merge_nested_or
+// CHECK-NEXT: %[[FO:.*]] = proj.or %arg0, %arg1, %arg2
+// CHECK-NEXT: func.return %[[FO]]
+func.func @test_merge_nested_or(%arg0: !proj.projection, %arg1: !proj.projection, %arg2: !proj.projection) -> !proj.projection {
+  %0 = proj.or %arg1, %arg2
+  %1 = proj.or %arg0, %0
+  func.return %1 : !proj.projection
+}
+
+// Test: Different connectives are not merged with each other
+// CHECK-LABEL: func.func @test_no_merge_mixed
+// CHECK: %[[OR:.*]] = proj.or %arg0, %arg1
+// CHECK: %[[AND:.*]] = proj.and %arg0, %[[OR]]
+// CHECK: func.return %[[AND]]
+func.func @test_no_merge_mixed(%arg0: !proj.projection, %arg1: !proj.projection) -> !proj.projection {
+  %0 = proj.or %arg0, %arg1
+  %1 = proj.and %arg0, %0
+  func.return %1 : !proj.projection
+}
+
+// Test: Constant operands are moved to the front
+// CHECK-LABEL: func.func @test_constants_first
+// CHECK: %[[T:.*]] = proj.constant true
+// CHECK-NEXT: %[[C:.*]] = proj.and %[[T]], %arg0, %arg1
+// CHECK: func.return %[[C]]
+func.func @test_constants_first(%arg0: !proj.projection, %arg1: !proj.projection) -> !proj.projection {
+  %t = proj.constant true
+  %0 = proj.and %arg0, %t, %arg1
+  func.return %0 : !proj.projection
+}
+
+// Test: Several constant operands are merged into one
+// CHECK-LABEL: func.func @test_constants_merged
+// CHECK-NEXT: %[[M:.*]] = proj.constant true
+// CHECK-NEXT: %[[C:.*]] = proj.and %[[M]], %arg0
+// CHECK: func.return %[[C]]
+func.func @test_constants_merged(%arg0: !proj.projection) -> !proj.projection {
+  %t1 = proj.constant true
+  %t2 = proj.constant true
+  %0 = proj.and %arg0, %t1, %t2
+  func.return %0 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_constants_merged_false
+// CHECK-NEXT: %[[MF:.*]] = proj.constant false
+// CHECK-NEXT: %[[CF:.*]] = proj.and %[[MF]], %arg0
+// CHECK: func.return %[[CF]]
+func.func @test_constants_merged_false(%arg0: !proj.projection) -> !proj.projection {
+  %t = proj.constant true
+  %f = proj.constant false
+  %0 = proj.and %arg0, %t, %f
+  func.return %0 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_constants_merged_xor
+// CHECK-NEXT: %[[MX:.*]] = proj.constant false
+// CHECK-NEXT: %[[CX:.*]] = proj.xor %[[MX]], %arg0
+// CHECK: func.return %[[CX]]
+func.func @test_constants_merged_xor(%arg0: !proj.projection) -> !proj.projection {
+  %t1 = proj.constant true
+  %f = proj.constant false
+  %t2 = proj.constant true
+  %0 = proj.xor %arg0, %t1, %f, %t2
+  func.return %0 : !proj.projection
+}
+
 // Test: `from_bool` of a constant folds to a constant projection
 // CHECK-LABEL: func.func @test_from_bool_true
 // CHECK-NOT: proj.from_bool

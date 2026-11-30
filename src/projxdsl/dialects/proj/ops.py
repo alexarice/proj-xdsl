@@ -197,7 +197,9 @@ class NotOp(IRDLOperation, HasFolderInterface):
         return (inner.input,)
 
 
-class VariadicLogicOp(IRDLOperation, HasFolderInterface, abc.ABC):
+class VariadicLogicOp(
+    IRDLOperation, HasFolderInterface, HasCanonicalizationPatternsInterface, abc.ABC
+):
     """
     Base class for the variadic logical connectives.
 
@@ -223,6 +225,18 @@ class VariadicLogicOp(IRDLOperation, HasFolderInterface, abc.ABC):
     false, as the identity element of their respective algebras.
     """
 
+    @classmethod
+    @abc.abstractmethod
+    def combine_constants(cls, values: Sequence[bool]) -> bool:
+        """
+        Combine the values of several constant operands into a single one.
+
+        This applies the operation to the constant operands alone, which is a
+        different question from the value of the whole operation: any remaining
+        non-constant operands stay in place and can still change the result.
+        """
+        ...
+
     def __init__(self, *args: SSAValue):
         super().__init__(operands=[args], result_types=[ProjectionType()])
 
@@ -235,6 +249,15 @@ class VariadicLogicOp(IRDLOperation, HasFolderInterface, abc.ABC):
             case _:
                 return None
 
+    @classmethod
+    def get_canonicalization_patterns(cls) -> tuple[RewritePattern, ...]:
+        from projxdsl.dialects.proj.canonicalize import (
+            MergeNestedLogicPattern,
+            SortConstantsFirstPattern,
+        )
+
+        return (MergeNestedLogicPattern(), SortConstantsFirstPattern())
+
 
 @irdl_op_definition
 class AndOp(VariadicLogicOp):
@@ -244,6 +267,11 @@ class AndOp(VariadicLogicOp):
 
     # The empty conjunction is vacuously true.
     NULLARY_VALUE: ClassVar[bool] = True
+
+    @classmethod
+    def combine_constants(cls, values: Sequence[bool]) -> bool:
+        # A conjunction is false as soon as any of its operands is false.
+        return all(values)
 
 
 @irdl_op_definition
@@ -255,6 +283,11 @@ class OrOp(VariadicLogicOp):
     # The empty disjunction is vacuously false.
     NULLARY_VALUE: ClassVar[bool] = False
 
+    @classmethod
+    def combine_constants(cls, values: Sequence[bool]) -> bool:
+        # A disjunction is true as soon as any of its operands is true.
+        return any(values)
+
 
 @irdl_op_definition
 class XorOp(VariadicLogicOp):
@@ -264,6 +297,11 @@ class XorOp(VariadicLogicOp):
 
     # Exclusive-or is addition modulo two, whose identity is zero.
     NULLARY_VALUE: ClassVar[bool] = False
+
+    @classmethod
+    def combine_constants(cls, values: Sequence[bool]) -> bool:
+        # Exclusive-or keeps the parity of the true operands.
+        return sum(values) % 2 == 1
 
 
 @irdl_op_definition
@@ -292,7 +330,7 @@ class FromBoolOp(IRDLOperation, HasFolderInterface):
 
 
 @irdl_op_definition
-class ConstantOp(IRDLOperation):
+class ConstantOp(IRDLOperation, HasFolderInterface):
     """Constant projection, either the always-true or the always-false one."""
 
     name = "proj.constant"
@@ -304,11 +342,16 @@ class ConstantOp(IRDLOperation):
 
     assembly_format = "$value attr-dict"
 
-    def __init__(self, value: IntegerAttr[I1]):
+    def __init__(self, value: IntegerAttr[I1] | bool):
+        if isinstance(value, bool):
+            value = IntegerAttr.from_bool(value)
         super().__init__(
             properties={"value": value},
             result_types=[ProjectionType()],
         )
+
+    def fold(self) -> Sequence[Attribute] | None:
+        return (self.value,)
 
 
 @irdl_op_definition
