@@ -11,7 +11,6 @@ from xdsl.traits import ConstantLike
 from xdsl_quantum.dialects.angle.ops import AddAngleOp
 
 from projxdsl.dialects.proj.ops import (
-    ConstantOp,
     NotOp,
     PhaseOp,
     QifOp,
@@ -47,39 +46,38 @@ class MergeNestedLogicPattern(RewritePattern):
         rewriter.replace(op, type(op)(*flattened))
 
 
-class SortConstantsFirstPattern(RewritePattern):
+class SimplifyConstantsPattern(RewritePattern):
     """
-    Merge the constant operands of a connective into one, and move it first.
+    Fold the constant operands of a connective away.
 
     Converts:
-      and(a, constant<true>, constant<true>)  =>  and(constant<true>, a)
-      and(a, constant<true>, b)               =>  and(constant<true>, a, b)
+      and(constant<true>, a)        =>  a
+      and(constant<false>, a)       =>  constant<false>
+      or(constant<false>, a)        =>  a
+      or(constant<true>, a)         =>  constant<true>
+      xor(constant<false>, a)       =>  a
+      xor(constant<true>, a)        =>  not a
 
-    A canonical operand order lets later patterns match constants in a fixed
-    position. The relative order of the remaining operands is preserved.
+    Each connective knows how to combine its constant operands with the rest,
+    so the pattern only has to split them apart.
     """
 
     @op_type_rewrite_pattern
     def match_and_rewrite(self, op: VariadicLogicOp, rewriter: PatternRewriter, /):
         constants: list[bool] = []
-        others: list[SSAValue] = []
-        leading_constant = False
+        operands: list[SSAValue] = []
 
-        for index, arg in enumerate(op.args):
+        for arg in op.args:
             constant = ConstantLike.get_constant_value(arg)
             if constant is None:
-                others.append(arg)
-                continue
-            constants.append(bool(constant))
-            if index == 0:
-                leading_constant = True
+                operands.append(arg)
+            else:
+                constants.append(bool(constant))
 
-        if not constants or leading_constant and len(constants) == 1:
+        if not constants:
             return
 
-        merged = rewriter.insert(ConstantOp(type(op).combine_constants(constants)))
-
-        rewriter.replace(op, type(op)(merged.result, *others))
+        rewriter.replace(op, type(op).simplify_constants(constants, operands))
 
 
 class SwapEmptyThenWithElsePattern(RewritePattern):

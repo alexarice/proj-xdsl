@@ -179,45 +179,105 @@ func.func @test_no_merge_mixed(%arg0: !proj.projection, %arg1: !proj.projection)
   func.return %1 : !proj.projection
 }
 
-// Test: Constant operands are moved to the front
-// CHECK-LABEL: func.func @test_constants_first
-// CHECK: %[[T:.*]] = proj.constant true
-// CHECK-NEXT: %[[C:.*]] = proj.and %[[T]], %arg0, %arg1
-// CHECK: func.return %[[C]]
-func.func @test_constants_first(%arg0: !proj.projection, %arg1: !proj.projection) -> !proj.projection {
-  %t = proj.constant true
-  %0 = proj.and %arg0, %t, %arg1
+// Test: A constant identity operand is dropped
+// CHECK-LABEL: func.func @test_and_true
+// CHECK-NOT: proj.and
+// CHECK: func.return %arg0
+func.func @test_and_true(%arg0: !proj.projection) -> !proj.projection {
+  %c = proj.constant true
+  %0 = proj.and %c, %arg0
   func.return %0 : !proj.projection
 }
 
-// Test: Several constant operands are merged into one
-// CHECK-LABEL: func.func @test_constants_merged
-// CHECK-NEXT: %[[M:.*]] = proj.constant true
-// CHECK-NEXT: %[[C:.*]] = proj.and %[[M]], %arg0
-// CHECK: func.return %[[C]]
-func.func @test_constants_merged(%arg0: !proj.projection) -> !proj.projection {
+// CHECK-LABEL: func.func @test_or_false
+// CHECK-NOT: proj.or
+// CHECK: func.return %arg0
+func.func @test_or_false(%arg0: !proj.projection) -> !proj.projection {
+  %c = proj.constant false
+  %0 = proj.or %c, %arg0
+  func.return %0 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_xor_false
+// CHECK-NOT: proj.xor
+// CHECK: func.return %arg0
+func.func @test_xor_false(%arg0: !proj.projection) -> !proj.projection {
+  %c = proj.constant false
+  %0 = proj.xor %c, %arg0
+  func.return %0 : !proj.projection
+}
+
+// Test: An absorbing constant decides the whole connective
+// CHECK-LABEL: func.func @test_and_false
+// CHECK-NOT: proj.and
+// CHECK: %[[F:.*]] = proj.constant false
+// CHECK: func.return %[[F]]
+func.func @test_and_false(%arg0: !proj.projection) -> !proj.projection {
+  %c = proj.constant false
+  %0 = proj.and %c, %arg0
+  func.return %0 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_or_true
+// CHECK-NOT: proj.or
+// CHECK: %[[T:.*]] = proj.constant true
+// CHECK: func.return %[[T]]
+func.func @test_or_true(%arg0: !proj.projection) -> !proj.projection {
+  %c = proj.constant true
+  %0 = proj.or %c, %arg0
+  func.return %0 : !proj.projection
+}
+
+// Test: A true constant inverts an exclusive-or
+// CHECK-LABEL: func.func @test_xor_true
+// CHECK-NOT: proj.xor
+// CHECK: %[[N:.*]] = proj.not %arg0
+// CHECK: func.return %[[N]]
+func.func @test_xor_true(%arg0: !proj.projection) -> !proj.projection {
+  %c = proj.constant true
+  %0 = proj.xor %c, %arg0
+  func.return %0 : !proj.projection
+}
+
+// CHECK-LABEL: func.func @test_xor_true_multi
+// CHECK-NOT: proj.constant
+// CHECK: %[[X:.*]] = proj.xor %arg0, %arg1
+// CHECK-NEXT: %[[NM:.*]] = proj.not %[[X]]
+// CHECK: func.return %[[NM]]
+func.func @test_xor_true_multi(%arg0: !proj.projection, %arg1: !proj.projection) -> !proj.projection {
+  %c = proj.constant true
+  %0 = proj.xor %c, %arg0, %arg1
+  func.return %0 : !proj.projection
+}
+
+// Test: Several constant operands are combined before simplifying
+// CHECK-LABEL: func.func @test_constants_combined
+// CHECK-NOT: proj.and
+// CHECK: func.return %arg0
+func.func @test_constants_combined(%arg0: !proj.projection) -> !proj.projection {
   %t1 = proj.constant true
   %t2 = proj.constant true
   %0 = proj.and %arg0, %t1, %t2
   func.return %0 : !proj.projection
 }
 
-// CHECK-LABEL: func.func @test_constants_merged_false
-// CHECK-NEXT: %[[MF:.*]] = proj.constant false
-// CHECK-NEXT: %[[CF:.*]] = proj.and %[[MF]], %arg0
+// CHECK-LABEL: func.func @test_constants_combined_absorb
+// CHECK-NOT: proj.and
+// CHECK: %[[CF:.*]] = proj.constant false
 // CHECK: func.return %[[CF]]
-func.func @test_constants_merged_false(%arg0: !proj.projection) -> !proj.projection {
+func.func @test_constants_combined_absorb(%arg0: !proj.projection) -> !proj.projection {
   %t = proj.constant true
   %f = proj.constant false
   %0 = proj.and %arg0, %t, %f
   func.return %0 : !proj.projection
 }
 
-// CHECK-LABEL: func.func @test_constants_merged_xor
-// CHECK-NEXT: %[[MX:.*]] = proj.constant false
-// CHECK-NEXT: %[[CX:.*]] = proj.xor %[[MX]], %arg0
-// CHECK: func.return %[[CX]]
-func.func @test_constants_merged_xor(%arg0: !proj.projection) -> !proj.projection {
+// The parity of `true, false, true` is false, so it acts as the identity.
+// CHECK-LABEL: func.func @test_constants_combined_xor
+// CHECK-NOT: proj.constant
+// CHECK-NOT: proj.xor
+// CHECK: func.return %arg0
+func.func @test_constants_combined_xor(%arg0: !proj.projection) -> !proj.projection {
   %t1 = proj.constant true
   %f = proj.constant false
   %t2 = proj.constant true

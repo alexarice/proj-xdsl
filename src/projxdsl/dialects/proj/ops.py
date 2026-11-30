@@ -227,13 +227,15 @@ class VariadicLogicOp(
 
     @classmethod
     @abc.abstractmethod
-    def combine_constants(cls, values: Sequence[bool]) -> bool:
+    def simplify_constants(
+        cls, constants: Sequence[bool], operands: Sequence[SSAValue]
+    ) -> Sequence[Operation]:
         """
-        Combine the values of several constant operands into a single one.
+        Build the operations replacing this one once its constants are known.
 
-        This applies the operation to the constant operands alone, which is a
-        different question from the value of the whole operation: any remaining
-        non-constant operands stay in place and can still change the result.
+        `constants` holds the values of the constant operands and `operands`
+        the remaining ones. Together they determine the result, which the last
+        returned operation produces.
         """
         ...
 
@@ -253,10 +255,10 @@ class VariadicLogicOp(
     def get_canonicalization_patterns(cls) -> tuple[RewritePattern, ...]:
         from projxdsl.dialects.proj.canonicalize import (
             MergeNestedLogicPattern,
-            SortConstantsFirstPattern,
+            SimplifyConstantsPattern,
         )
 
-        return (MergeNestedLogicPattern(), SortConstantsFirstPattern())
+        return (MergeNestedLogicPattern(), SimplifyConstantsPattern())
 
 
 @irdl_op_definition
@@ -269,9 +271,14 @@ class AndOp(VariadicLogicOp):
     NULLARY_VALUE: ClassVar[bool] = True
 
     @classmethod
-    def combine_constants(cls, values: Sequence[bool]) -> bool:
-        # A conjunction is false as soon as any of its operands is false.
-        return all(values)
+    def simplify_constants(
+        cls, constants: Sequence[bool], operands: Sequence[SSAValue]
+    ) -> Sequence[Operation]:
+        # A false constant makes the whole conjunction false.
+        if not all(constants):
+            return (ConstantOp(False),)
+        # All constants are true, so they have no effect.
+        return (cls(*operands),)
 
 
 @irdl_op_definition
@@ -284,9 +291,14 @@ class OrOp(VariadicLogicOp):
     NULLARY_VALUE: ClassVar[bool] = False
 
     @classmethod
-    def combine_constants(cls, values: Sequence[bool]) -> bool:
-        # A disjunction is true as soon as any of its operands is true.
-        return any(values)
+    def simplify_constants(
+        cls, constants: Sequence[bool], operands: Sequence[SSAValue]
+    ) -> Sequence[Operation]:
+        # A true constant makes the whole disjunction true.
+        if any(constants):
+            return (ConstantOp(True),)
+        # All constants are false, so they have no effect.
+        return (cls(*operands),)
 
 
 @irdl_op_definition
@@ -299,9 +311,15 @@ class XorOp(VariadicLogicOp):
     NULLARY_VALUE: ClassVar[bool] = False
 
     @classmethod
-    def combine_constants(cls, values: Sequence[bool]) -> bool:
-        # Exclusive-or keeps the parity of the true operands.
-        return sum(values) % 2 == 1
+    def simplify_constants(
+        cls, constants: Sequence[bool], operands: Sequence[SSAValue]
+    ) -> Sequence[Operation]:
+        # Exclusive-or has no absorbing element, so a constant either has no
+        # effect or inverts what is left.
+        inner = cls(*operands)
+        if sum(constants) % 2 == 0:
+            return (inner,)
+        return (inner, NotOp(inner.result))
 
 
 @irdl_op_definition
