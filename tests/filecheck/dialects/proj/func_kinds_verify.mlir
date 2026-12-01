@@ -68,3 +68,17 @@
     "proj.return"() : () -> ()
   // CHECK: Operation 'proj.phase' is not allowed in pure contexts. Context must be at least unitary
 }) : () -> ()
+
+// -----
+
+// Test that a guarded phase is not allowed in pure functions, and is allowed
+// in unitary ones.
+"proj.pure"() <{sym_name = "pure_with_phase_if", function_type = () -> ()}> ({
+  ^bb0():
+    %0 = "arith.constant"() <{value = 1 : i1}> : () -> i1
+    %1 = "proj.from_bool"(%0) : (i1) -> !proj.projection
+    %2 = "angle.constant"() <{angle = #angle.attr<0pi>}> : () -> !angle.type
+    "proj.phase_if"(%1, %2) : (!proj.projection, !angle.type) -> ()
+    "proj.return"() : () -> ()
+  // CHECK: Operation 'proj.phase_if' is not allowed in pure contexts. Context must be at least unitary
+}) : () -> ()

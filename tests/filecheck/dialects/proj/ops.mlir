@@ -250,6 +250,43 @@ proj.mixed @if_mixed(%arg: !proj.projection) {
   proj.return
 }
 
+// Test proj.phase_if: a phase guarded by a projection, without a region.
+// CHECK: proj.unitary @phase_if(%arg: !proj.projection, %theta: !angle.type) {
+// CHECK-NEXT:   proj.phase_if %arg, %theta
+// CHECK-NEXT:   proj.return
+// CHECK-NEXT: }
+// CHECK-GENERIC: "proj.unitary"() <{{.*}}sym_name = "phase_if"{{.*}}> ({
+// CHECK-GENERIC-NEXT:   ^bb0(%[[ARG:.*]]: !proj.projection, %[[ANGLE:.*]]: !angle.type):
+// CHECK-GENERIC-NEXT:     "proj.phase_if"(%[[ARG]], %[[ANGLE]]) : (!proj.projection, !angle.type) -> ()
+// CHECK-GENERIC-NEXT:     "proj.return"() : () -> ()
+// CHECK-GENERIC-NEXT: }) : () -> ()
+proj.unitary @phase_if(%arg: !proj.projection, %theta: !angle.type) {
+  proj.phase_if %arg, %theta
+  proj.return
+}
+
+// Test proj.phase_if in a mixed function
+// CHECK: proj.mixed @phase_if_mixed(%cond: !proj.projection) {
+// CHECK-NEXT:   %[[ANGLE:.*]] = angle.constant<0pi>
+// CHECK-NEXT:   proj.phase_if %cond, %[[ANGLE]]
+// CHECK-NEXT:   proj.return
+// CHECK-NEXT: }
+proj.mixed @phase_if_mixed(%cond: !proj.projection) {
+  %theta0 = angle.constant<0pi>
+  proj.phase_if %cond, %theta0
+  proj.return
+}
+
+// Test proj.phase_if with an attribute dictionary
+// CHECK: proj.unitary @phase_if_attrs(%arg: !proj.projection, %theta: !angle.type) {
+// CHECK-NEXT:   proj.phase_if %arg, %theta {flag = 7 : i64}
+// CHECK-NEXT:   proj.return
+// CHECK-NEXT: }
+proj.unitary @phase_if_attrs(%arg: !proj.projection, %theta: !angle.type) {
+  proj.phase_if %arg, %theta {flag = 7 : i64}
+  proj.return
+}
+
 // Test proj.alloc in mixed function
 // CHECK: proj.mixed @alloc_mixed() {
 // CHECK-NEXT:   %[[Q:.*]] = proj.alloc<zero> : !proj.qubit

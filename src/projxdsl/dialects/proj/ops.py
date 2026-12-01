@@ -421,6 +421,26 @@ class PhaseOp(IRDLOperation, HasCanonicalizationPatternsInterface):
 
 
 @irdl_op_definition
+class PhaseIfOp(IRDLOperation):
+    """
+    Phase operation guarded by a projection.
+    Only allowed in unitary and mixed functions.
+    """
+
+    name = "proj.phase_if"
+
+    condition = operand_def(ProjectionType)
+    angle = operand_def(AngleType)
+
+    traits = traits_def(AllowedInFuncKinds(FuncKind.UNITARY))
+
+    assembly_format = "$condition `,` $angle attr-dict"
+
+    def __init__(self, condition: SSAValue, angle: SSAValue):
+        super().__init__(operands=[condition, angle])
+
+
+@irdl_op_definition
 class MeasureOp(IRDLOperation):
     """Measurement operation. Only allowed in mixed functions."""
 
