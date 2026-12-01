@@ -9,9 +9,9 @@
 // CHECK-LABEL: proj.mixed @compound
 // CHECK-NEXT:    %[[AND:.*]] = proj.and %p, %q
 // CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
+// CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[COND:.*]] = proj.and %[[MINUS]], %[[AND]]
-// CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    proj.qif %[[COND]] {
 // CHECK-NEXT:      proj.phase %[[PI]]
 // CHECK-NEXT:    }
@@ -73,12 +73,19 @@ proj.mixed @disjunction(%p: !proj.projection, %q: !proj.projection) -> i1 {
 // CHECK:         %[[E1:.*]] = proj.eq %q1 : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[E2:.*]] = proj.eq %q2 : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:    %[[E3:.*]] = proj.eq %q3 : !proj.qubit, #proj.state<minus>
-// CHECK-NEXT:    %[[X:.*]] = proj.xor %[[E1]], %[[E2]], %[[E3]]
 // CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
-// CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
-// CHECK-NEXT:    %[[COND:.*]] = proj.and %[[MINUS]], %[[X]]
 // CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
-// CHECK-NEXT:    proj.qif %[[COND]] {
+// CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
+// CHECK-NEXT:    %[[C1:.*]] = proj.and %[[MINUS]], %[[E1]]
+// CHECK-NEXT:    proj.qif %[[C1]] {
+// CHECK-NEXT:      proj.phase %[[PI]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    %[[C2:.*]] = proj.and %[[MINUS]], %[[E2]]
+// CHECK-NEXT:    proj.qif %[[C2]] {
+// CHECK-NEXT:      proj.phase %[[PI]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    %[[C3:.*]] = proj.and %[[MINUS]], %[[E3]]
+// CHECK-NEXT:    proj.qif %[[C3]] {
 // CHECK-NEXT:      proj.phase %[[PI]]
 // CHECK-NEXT:    }
 // CHECK-NEXT:    %[[ONE:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>

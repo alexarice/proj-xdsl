@@ -82,9 +82,9 @@ proj.mixed @pipeline(%a: !proj.qubit, %b: !proj.qubit, %c: !proj.qubit) {
 // CHECK-LABEL: proj.mixed @pipeline_measure
 // CHECK:         %[[AND:.*]] = proj.and %p, %q
 // CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
+// CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[COND:.*]] = proj.and %[[MINUS]], %[[AND]]
-// CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    proj.qif %[[COND]] {
 // CHECK-NEXT:      proj.phase %[[PI]]
 // CHECK-NEXT:    }
@@ -109,5 +109,42 @@ proj.mixed @pipeline_measure(
 proj.mixed @pipeline_measure_atomic(%arg: !proj.qubit) -> i1 {
   %e = proj.eq %arg : !proj.qubit, #proj.state<zero>
   %m = proj.measure %e
+  proj.return %m : i1
+}
+
+// A stabiliser measurement needs a single ancilla: the exclusive-or in the
+// projection is distributed over the control, so no ancilla is built for it.
+// CHECK-LABEL: proj.mixed @pipeline_stabiliser
+// CHECK:         %[[E1:.*]] = proj.eq %q1 : !proj.qubit, #proj.state<minus>
+// CHECK-NEXT:    %[[E2:.*]] = proj.eq %q2 : !proj.qubit, #proj.state<one>
+// CHECK-NEXT:    %[[E3:.*]] = proj.eq %q3 : !proj.qubit, #proj.state<minus>
+// CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
+// CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
+// CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
+// CHECK-NEXT:    %[[C1:.*]] = proj.and %[[MINUS]], %[[E1]]
+// CHECK-NEXT:    proj.qif %[[C1]] {
+// CHECK-NEXT:      proj.phase %[[PI]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    %[[C2:.*]] = proj.and %[[MINUS]], %[[E2]]
+// CHECK-NEXT:    proj.qif %[[C2]] {
+// CHECK-NEXT:      proj.phase %[[PI]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    %[[C3:.*]] = proj.and %[[MINUS]], %[[E3]]
+// CHECK-NEXT:    proj.qif %[[C3]] {
+// CHECK-NEXT:      proj.phase %[[PI]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    %[[ONE:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>
+// CHECK-NEXT:    %[[M:.*]] = proj.measure %[[ONE]]
+// CHECK-NEXT:    proj.return %[[M]] : i1
+// CHECK-NEXT:  }
+// CHECK-NEXT:}
+proj.mixed @pipeline_stabiliser(
+  %q1: !proj.qubit, %q2: !proj.qubit, %q3: !proj.qubit
+) -> i1 {
+  %e1 = proj.eq %q1 : !proj.qubit, #proj.state<minus>
+  %e2 = proj.eq %q2 : !proj.qubit, #proj.state<one>
+  %e3 = proj.eq %q3 : !proj.qubit, #proj.state<minus>
+  %x = proj.xor %e1, %e2, %e3
+  %m = proj.measure %x
   proj.return %m : i1
 }
