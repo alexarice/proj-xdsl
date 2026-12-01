@@ -75,3 +75,39 @@ proj.mixed @pipeline(%a: !proj.qubit, %b: !proj.qubit, %c: !proj.qubit) {
   }
   proj.return
 }
+
+// A measurement of a compound projection is lowered into a Hadamard test, and
+// the result of the original measurement is the result of the new one, so it
+// is what the function returns.
+// CHECK-LABEL: proj.mixed @pipeline_measure
+// CHECK:         %[[AND:.*]] = proj.and %p, %q
+// CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
+// CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
+// CHECK-NEXT:    %[[COND:.*]] = proj.and %[[MINUS]], %[[AND]]
+// CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
+// CHECK-NEXT:    proj.qif %[[COND]] {
+// CHECK-NEXT:      proj.phase %[[PI]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    %[[ONE:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>
+// CHECK-NEXT:    %[[M:.*]] = proj.measure %[[ONE]]
+// CHECK-NEXT:    proj.return %[[M]] : i1
+proj.mixed @pipeline_measure(
+  %p: !proj.projection, %q: !proj.projection
+) -> i1 {
+  %and = proj.and %p, %q
+  %m = proj.measure %and
+  proj.return %m : i1
+}
+
+// A measurement of a projection onto a single qubit state is atomic, so the
+// pipeline leaves it alone.
+// CHECK-LABEL: proj.mixed @pipeline_measure_atomic
+// CHECK-NOT:     proj.alloc
+// CHECK:         %[[E:.*]] = proj.eq %arg : !proj.qubit, #proj.state<zero>
+// CHECK-NEXT:    %[[M:.*]] = proj.measure %[[E]]
+// CHECK-NEXT:    proj.return %[[M]] : i1
+proj.mixed @pipeline_measure_atomic(%arg: !proj.qubit) -> i1 {
+  %e = proj.eq %arg : !proj.qubit, #proj.state<zero>
+  %m = proj.measure %e
+  proj.return %m : i1
+}
