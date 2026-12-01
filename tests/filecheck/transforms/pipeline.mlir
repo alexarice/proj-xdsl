@@ -17,41 +17,23 @@
 // CHECK-NEXT:    %[[MINUS1:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[GATE1:.*]] = proj.and %[[MINUS1]], %[[AONE]]
 // CHECK-NEXT:    %[[GATE2:.*]] = proj.and %[[MINUS1]], %[[EB]]
-// CHECK-NEXT:    proj.qif %[[GATE1]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
-// CHECK-NEXT:    proj.qif %[[GATE2]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[GATE1]], %[[PI]]
+// CHECK-NEXT:    proj.phase_if %[[GATE2]], %[[PI]]
 // CHECK-NEXT:    %[[AONE2:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:    %[[AND1:.*]] = proj.and %[[AONE2]], %[[CZERO]]
 // CHECK-NEXT:    %[[B:.*]] = proj.alloc<zero> : !proj.qubit
 // CHECK-NEXT:    %[[MINUS2:.*]] = proj.eq %[[B]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[GATE3:.*]] = proj.and %[[MINUS2]], %[[TRUE]]
 // CHECK-NEXT:    %[[GATE4:.*]] = proj.and %[[MINUS2]], %[[AND1]]
-// CHECK-NEXT:    proj.qif %[[GATE3]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
-// CHECK-NEXT:    proj.qif %[[GATE4]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[GATE3]], %[[PI]]
+// CHECK-NEXT:    proj.phase_if %[[GATE4]], %[[PI]]
 // CHECK-NEXT:    %[[BONE:.*]] = proj.eq %[[B]] : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:    %[[COND:.*]] = proj.and %[[BONE]], %[[EA]], %[[AMINUS]]
-// CHECK-NEXT:    proj.qif %[[COND]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
-// CHECK-NEXT:    proj.qif %[[GATE3]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
-// CHECK-NEXT:    proj.qif %[[GATE4]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
-// CHECK-NEXT:    proj.qif %[[GATE1]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
-// CHECK-NEXT:    proj.qif %[[GATE2]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[COND]], %[[PI]]
+// CHECK-NEXT:    proj.phase_if %[[GATE3]], %[[PI]]
+// CHECK-NEXT:    proj.phase_if %[[GATE4]], %[[PI]]
+// CHECK-NEXT:    proj.phase_if %[[GATE1]], %[[PI]]
+// CHECK-NEXT:    proj.phase_if %[[GATE2]], %[[PI]]
 // CHECK-NEXT:    proj.return
 proj.unitary @X(%q: !proj.qubit) {
   %m = proj.eq %q : !proj.qubit, #proj.state<minus>
@@ -85,9 +67,7 @@ proj.mixed @pipeline(%a: !proj.qubit, %b: !proj.qubit, %c: !proj.qubit) {
 // CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[COND:.*]] = proj.and %[[MINUS]], %[[AND]]
-// CHECK-NEXT:    proj.qif %[[COND]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[COND]], %[[PI]]
 // CHECK-NEXT:    %[[ONE:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:    %[[M:.*]] = proj.measure %[[ONE]]
 // CHECK-NEXT:    proj.return %[[M]] : i1
@@ -122,17 +102,11 @@ proj.mixed @pipeline_measure_atomic(%arg: !proj.qubit) -> i1 {
 // CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[C1:.*]] = proj.and %[[MINUS]], %[[E1]]
-// CHECK-NEXT:    proj.qif %[[C1]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[C1]], %[[PI]]
 // CHECK-NEXT:    %[[C2:.*]] = proj.and %[[MINUS]], %[[E2]]
-// CHECK-NEXT:    proj.qif %[[C2]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[C2]], %[[PI]]
 // CHECK-NEXT:    %[[C3:.*]] = proj.and %[[MINUS]], %[[E3]]
-// CHECK-NEXT:    proj.qif %[[C3]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[C3]], %[[PI]]
 // CHECK-NEXT:    %[[ONE:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:    %[[M:.*]] = proj.measure %[[ONE]]
 // CHECK-NEXT:    proj.return %[[M]] : i1

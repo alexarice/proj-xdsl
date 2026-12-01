@@ -16,7 +16,7 @@ from xdsl.pattern_rewriter import (
 from xdsl.rewriter import InsertPoint
 from xdsl.traits import is_side_effect_free
 
-from projxdsl.dialects.proj.ops import AndOp, NotOp, PhaseOp, QifOp
+from projxdsl.dialects.proj.ops import AndOp, NotOp, PhaseIfOp, PhaseOp, QifOp
 
 
 def has_only_quantum_ops(region: Region) -> bool:
@@ -24,14 +24,14 @@ def has_only_quantum_ops(region: Region) -> bool:
     block = region.blocks.first
     assert block is not None
     for op in block.ops:
-        if not isinstance(op, PhaseOp | QifOp):
+        if not isinstance(op, PhaseOp | PhaseIfOp | QifOp):
             return False
     return True
 
 
 def can_hoist(op: Operation, region: Region) -> bool:
     """Check if an operation can be hoisted out of a qif region."""
-    if isinstance(op, PhaseOp | QifOp):
+    if isinstance(op, PhaseOp | PhaseIfOp | QifOp):
         return False
 
     if not is_side_effect_free(op):
@@ -161,8 +161,50 @@ class MergeNestedQifPattern(RewritePattern):
         rewriter.replace(op, merged_qif)
 
 
+class LowerQifToPhaseIfPattern(RewritePattern):
+    """
+    Replace a qif whose body is a single phase with a `proj.phase_if`.
+
+    Converts:
+      qif p { phase theta }        =>  phase_if p, theta
+      qif p { phase_if q, theta }  =>  phase_if (and p q), theta
+
+    A guarded phase acts only where its guard holds, so a qif around a
+    `phase_if` joins the two conditions with a conjunction. The result is a
+    flat operation, which later passes can match without walking into a
+    region.
+    """
+
+    @op_type_rewrite_pattern
+    def match_and_rewrite(self, op: QifOp, rewriter: PatternRewriter, /):
+        if op.false_region.blocks:
+            return
+
+        block = op.true_region.blocks.first
+        assert block is not None
+
+        if len(block.ops) != 1:
+            return
+
+        body = block.ops.first
+        assert body is not None
+
+        match body:
+            case PhaseOp(angle=angle):
+                rewriter.replace(op, [PhaseIfOp(op.condition, angle)])
+            case PhaseIfOp(condition=condition, angle=angle):
+                and_op = AndOp(op.condition, condition)
+                rewriter.replace(op, [and_op, PhaseIfOp(and_op.result, angle)])
+            case _:
+                # Any other body is not a phase, so the qif stays.
+                return
+
+
 class SimplifyQifPass(ModulePass):
-    """Simplify qif statements by splitting and hoisting."""
+    """
+    Simplify qif statements by splitting and hoisting,
+    then flatten them to phase_if ops.
+    """
 
     name = "simplify-qif"
 
@@ -174,6 +216,7 @@ class SimplifyQifPass(ModulePass):
                     SplitQifNoElsePattern(),
                     HoistClassicalPattern(),
                     MergeNestedQifPattern(),
+                    LowerQifToPhaseIfPattern(),
                 ]
             ),
             apply_recursively=True,

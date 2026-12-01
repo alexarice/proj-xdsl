@@ -1,15 +1,15 @@
 """
-Lower an exclusive-or in a `proj.qif` condition onto a fresh ancilla.
+Lower an exclusive-or in a `proj.phase_if` condition onto a fresh ancilla.
 
 This computes the exclusive-or of a set of projections onto an ancilla, runs
-the original `proj.qif` on the ancilla, then uncomputes the ancilla. One
-exclusive-or is lowered per `proj.qif`, so a condition with several of them
-needs the pass run more than once.
+the original guarded phase, then uncomputes the ancilla. One exclusive-or is
+lowered per guarded phase, so a condition with several of them needs the pass
+run more than once.
 """
 
 from xdsl.context import Context
 from xdsl.dialects.builtin import ModuleOp
-from xdsl.ir import Block, Operation, SSAValue
+from xdsl.ir import Block, SSAValue
 from xdsl.passes import ModulePass
 from xdsl.pattern_rewriter import (
     GreedyRewritePatternApplier,
@@ -28,17 +28,13 @@ from projxdsl.dialects.proj.ops import (
     AllocOp,
     AndOp,
     EqOp,
-    PhaseOp,
-    QifOp,
+    PhaseIfOp,
     XorOp,
 )
 
 
-def _is_phase_pi(op: Operation) -> bool:
-    """Check if an operation is a phase through pi."""
-    if not isinstance(op, PhaseOp):
-        return False
-
+def _is_phase_pi(op: PhaseIfOp) -> bool:
+    """Check if a guarded phase is a phase through pi."""
     angle = ConstantLike.get_constant_value(op.angle)
     if not isinstance(angle, AngleAttr):
         return False
@@ -100,17 +96,16 @@ def _substitute_xor(
     return rewriter.insert(type(op)(*args), insert_point).result
 
 
-class SplitQifXorPiPattern(RewritePattern):
+class SplitPhaseIfXorPiPattern(RewritePattern):
     """
-    Split a `proj.qif` guarded by an exclusive-or into one `proj.qif` per
-    operand.
+    Split a `proj.phase_if` guarded by an exclusive-or into one per operand.
 
     Converts:
-      qif (xor a, b) { phase pi }
+      phase_if (xor a, b), pi
 
     Into:
-      qif a { phase pi }
-      qif b { phase pi }
+      phase_if a, pi
+      phase_if b, pi
 
     Phasing by pi only ever multiplies by -1, so the phase factors of the
     operands multiply: a phase on `a xor b` is the same as a phase on `a` and a
@@ -119,57 +114,32 @@ class SplitQifXorPiPattern(RewritePattern):
     """
 
     @op_type_rewrite_pattern
-    def match_and_rewrite(self, op: QifOp, rewriter: PatternRewriter, /):
-        if op.false_region.blocks:
-            return
-
+    def match_and_rewrite(self, op: PhaseIfOp, rewriter: PatternRewriter, /):
         xor = op.condition.owner
         if not isinstance(xor, XorOp):
             return
 
-        # The body must be a single phase through pi, which is what makes the
-        # split valid.
-        true_block = op.true_region.blocks.first
-        if true_block is None:
+        if not _is_phase_pi(op):
             return
 
-        if len(true_block.ops) != 1:
-            return
-
-        only_op = true_block.first_op
-        assert only_op is not None
-        if not _is_phase_pi(only_op):
-            return
-
-        # The original region is erased with the qif, so each new qif gets a
-        # copy of the body.
-        rewriter.replace(op, [QifOp(arg, op.true_region.clone()) for arg in xor.args])
+        rewriter.replace(op, [PhaseIfOp(arg, op.angle) for arg in xor.args])
 
 
 class AddAncillaForXorPattern(RewritePattern):
     """
-    Lower the exclusive-or in a `proj.qif` condition onto a fresh ancilla.
+    Lower the exclusive-or in a `proj.phase_if` condition onto a fresh
+    ancilla.
 
     The exclusive-or `xor p, q, r` is computed onto an ancilla `a` allocated in
-    the zero state, by applying an X gate to `a` for each operand in turn:
-
-      a = alloc <zero> : !proj.qubit
-      qif (and (a == |->, p)) { phase pi }
-      qif (and (a == |->, q)) { phase pi }
-      qif (and (a == |->, r)) { phase pi }
-
-    The original `proj.qif` then runs on a condition with the exclusive-or
+    the zero state, by applying an X gate to `a` for each operand in turn.
+    The original guarded phase then runs on a condition with the exclusive-or
     replaced by `a == |1>`, and the same X gates run again to uncompute `a`.
     Each X gate is its own inverse, so afterwards the ancilla is back in the
     zero state.
     """
 
     @op_type_rewrite_pattern
-    def match_and_rewrite(self, op: QifOp, rewriter: PatternRewriter, /):
-        # An else region would need the condition split into two first.
-        if op.false_region.blocks:
-            return
-
+    def match_and_rewrite(self, op: PhaseIfOp, rewriter: PatternRewriter, /):
         xor = _find_eligible_xor(op.condition)
         if xor is None:
             return
@@ -178,20 +148,20 @@ class AddAncillaForXorPattern(RewritePattern):
         ancilla = rewriter.insert(AllocOp(StateAttr.ZERO()), insert_point).result
 
         # Build the controlled X gate for each operand once: the same condition
-        # is run again after the original qif to uncompute the ancilla.
+        # is run again after the original phase to uncompute the ancilla.
         # A phase of pi controlled on `a == |->` is the X gate on `a`.
-        gates: list[tuple[SSAValue, SSAValue]] = []
+        pi = rewriter.insert(ConstantAngleOp(AngleAttr(1.0)), insert_point).out
+        gates: list[SSAValue] = []
         for arg in xor.args:
             ancilla_is_minus = rewriter.insert(
                 EqOp(ancilla, StateAttr.MINUS()), insert_point
             ).result
             joint = rewriter.insert(AndOp(ancilla_is_minus, arg), insert_point)
-            pi = rewriter.insert(ConstantAngleOp(AngleAttr(1.0)), insert_point).out
-            gates.append((joint.result, pi))
+            gates.append(joint.result)
 
         # Compute the exclusive-or onto the ancilla.
-        for condition, pi in gates:
-            rewriter.insert(QifOp(condition, Block([PhaseOp(pi)])), insert_point)
+        for condition in gates:
+            rewriter.insert(PhaseIfOp(condition, pi), insert_point)
 
         # The exclusive-or may sit anywhere inside the condition, so the
         # condition is rebuilt with the ancilla standing in for it.
@@ -202,42 +172,38 @@ class AddAncillaForXorPattern(RewritePattern):
             op.condition, xor, ancilla_is_one, rewriter, insert_point
         )
 
-        true_block = op.true_region.blocks.first
-        assert true_block is not None
-        # The block is still owned by the old qif, so it is detached first.
-        op.true_region.detach_block(true_block)
-        rewriter.insert(QifOp(condition, true_block), insert_point)
+        rewriter.insert(PhaseIfOp(condition, op.angle), insert_point)
 
         # Uncompute the ancilla by running the same conditions again. Each X
         # gate is its own inverse, so this undoes the computation above.
-        for condition, pi in gates:
-            rewriter.insert(QifOp(condition, Block([PhaseOp(pi)])), insert_point)
+        for condition in gates:
+            rewriter.insert(PhaseIfOp(condition, pi), insert_point)
 
         rewriter.erase(op, safe_erase=False)
 
 
-class LowerQifXorPass(ModulePass):
+class LowerPhaseIfXorPass(ModulePass):
     """
-    Lower exclusive-ors of `proj.qif` conditions.
+    Lower exclusive-ors of `proj.phase_if` conditions.
 
     A condition that is itself an exclusive-or and is guarded by a phase of pi
-    is split into one `proj.qif` per operand, which needs no ancilla. Any other
-    exclusive-or is computed onto an ancilla, used as the condition, then
+    is split into one guarded phase per operand, which needs no ancilla. Any
+    other exclusive-or is computed onto an ancilla, used as the condition, then
     uncomputed. A nested exclusive-or is lowered first, so an exclusive-or is
     only eligible when none of its operands already holds one: each then needs
     a single ancilla, and the condition cannot grow without bound.
 
-    The rewrite is applied until no `proj.qif` changes any more, so a condition
-    with several exclusive-ors is fully lowered in one run.
+    The rewrite is applied until no `proj.phase_if` changes any more, so a
+    condition with several exclusive-ors is fully lowered in one run.
     """
 
-    name = "lower-qif-xor"
+    name = "lower-phase-if-xor"
 
     def apply(self, ctx: Context, op: ModuleOp) -> None:
         PatternRewriteWalker(
             GreedyRewritePatternApplier(
                 # Splitting is tried first: it needs no ancilla.
-                [SplitQifXorPiPattern(), AddAncillaForXorPattern()],
+                [SplitPhaseIfXorPiPattern(), AddAncillaForXorPattern()],
                 ctx=ctx,
             ),
         ).rewrite_module(op)

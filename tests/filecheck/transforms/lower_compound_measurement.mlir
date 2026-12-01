@@ -12,9 +12,7 @@
 // CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[COND:.*]] = proj.and %[[MINUS]], %[[AND]]
-// CHECK-NEXT:    proj.qif %[[COND]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[COND]], %[[PI]]
 // CHECK-NEXT:    %[[ONE:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:    %[[M:.*]] = proj.measure %[[ONE]]
 // CHECK-NEXT:    proj.return %[[M]] : i1
@@ -77,17 +75,11 @@ proj.mixed @disjunction(%p: !proj.projection, %q: !proj.projection) -> i1 {
 // CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    %[[MINUS:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[C1:.*]] = proj.and %[[MINUS]], %[[E1]]
-// CHECK-NEXT:    proj.qif %[[C1]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[C1]], %[[PI]]
 // CHECK-NEXT:    %[[C2:.*]] = proj.and %[[MINUS]], %[[E2]]
-// CHECK-NEXT:    proj.qif %[[C2]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[C2]], %[[PI]]
 // CHECK-NEXT:    %[[C3:.*]] = proj.and %[[MINUS]], %[[E3]]
-// CHECK-NEXT:    proj.qif %[[C3]] {
-// CHECK-NEXT:      proj.phase %[[PI]]
-// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.phase_if %[[C3]], %[[PI]]
 // CHECK-NEXT:    %[[ONE:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>
 // CHECK-NEXT:    %[[M:.*]] = proj.measure %[[ONE]]
 // CHECK-NEXT:    proj.return %[[M]] : i1

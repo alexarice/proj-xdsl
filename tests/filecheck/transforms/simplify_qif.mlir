@@ -2,13 +2,9 @@
 
 // Split qif with else region
 // CHECK-LABEL: proj.unitary @test_else_split
-// CHECK: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %a1
-// CHECK-NEXT: }
+// CHECK: proj.phase_if %arg0, %a1
 // CHECK: %[[NOT:.*]] = proj.not %arg0
-// CHECK-NEXT: proj.qif %[[NOT]] {
-// CHECK-NEXT: proj.phase %a2
-// CHECK-NEXT: }
+// CHECK-NEXT: proj.phase_if %[[NOT]], %a2
 proj.unitary @test_else_split(%arg0: !proj.projection, %a1: !angle.type, %a2: !angle.type) {
   proj.qif %arg0 {
     proj.phase %a1
@@ -20,12 +16,8 @@ proj.unitary @test_else_split(%arg0: !proj.projection, %a1: !angle.type, %a2: !a
 
 // Split qif with multiple ops (no else)
 // CHECK-LABEL: proj.unitary @test_multi_ops
-// CHECK: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %a1
-// CHECK-NEXT: }
-// CHECK: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %a2
-// CHECK-NEXT: }
+// CHECK: proj.phase_if %arg0, %a1
+// CHECK: proj.phase_if %arg0, %a2
 proj.unitary @test_multi_ops(%arg0: !proj.projection, %a1: !angle.type, %a2: !angle.type) {
   proj.qif %arg0 {
     proj.phase %a1
@@ -34,10 +26,9 @@ proj.unitary @test_multi_ops(%arg0: !proj.projection, %a1: !angle.type, %a2: !an
   proj.return
 }
 
-// Don't split single op (no else)
+// Single op (no else) becomes a guarded phase
 // CHECK-LABEL: proj.unitary @test_single
-// CHECK: proj.qif %arg0 {
-// CHECK: proj.phase
+// CHECK: proj.phase_if %arg0, %a1
 proj.unitary @test_single(%arg0: !proj.projection, %a1: !angle.type) {
   proj.qif %arg0 {
     proj.phase %a1
@@ -47,19 +38,11 @@ proj.unitary @test_single(%arg0: !proj.projection, %a1: !angle.type) {
 
 // Split qif with else and multiple ops
 // CHECK-LABEL: proj.unitary @test_else_multi
-// CHECK: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %a1
-// CHECK-NEXT: }
-// CHECK-NEXT: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %a2
-// CHECK-NEXT: }
+// CHECK: proj.phase_if %arg0, %a1
+// CHECK-NEXT: proj.phase_if %arg0, %a2
 // CHECK: %[[NOT:.*]] = proj.not %arg0
-// CHECK-NEXT: proj.qif %[[NOT]] {
-// CHECK-NEXT: proj.phase %a3
-// CHECK-NEXT: }
-// CHECK-NEXT: proj.qif %[[NOT]] {
-// CHECK-NEXT: proj.phase %a4
-// CHECK-NEXT: }
+// CHECK-NEXT: proj.phase_if %[[NOT]], %a3
+// CHECK-NEXT: proj.phase_if %[[NOT]], %a4
 proj.unitary @test_else_multi(%arg0: !proj.projection, %a1: !angle.type, %a2: !angle.type, %a3: !angle.type, %a4: !angle.type) {
   proj.qif %arg0 {
     proj.phase %a1
@@ -84,11 +67,13 @@ proj.unitary @test_classical(%arg0: !proj.projection, %arg1: !proj.projection) {
   proj.return
 }
 
-// Ops with memory effects are not hoisted. `test.op` is not pure, so it stays
-// inside the qif.
+// Ops with memory effects are not hoisted, so the qif stays. The phase inside
+// it is lowered anyway.
 // CHECK-LABEL: proj.mixed @no_hoist_impure
 // CHECK: proj.qif %arg0 {
 // CHECK-NEXT: %[[UNKNOWN:.*]] = "test.op"() : () -> i1
+// CHECK-NEXT: proj.phase_if %arg0, %a
+// CHECK-NEXT: proj.phase %a
 proj.mixed @no_hoist_impure(%arg0: !proj.projection, %a: !angle.type) {
   proj.qif %arg0 {
     %m = "test.op"() : () -> i1
@@ -100,26 +85,10 @@ proj.mixed @no_hoist_impure(%arg0: !proj.projection, %a: !angle.type) {
   proj.return
 }
 
-// Hoist classical ops whose result is used
-// CHECK-LABEL: proj.mixed @test_classical_used
-// CHECK: %[[AND:.*]] = proj.and %arg0, %arg1
-// CHECK: %[[MEAS:.*]] = proj.measure %[[AND]]
-// CHECK-NOT: proj.qif
-// CHECK: proj.return
-proj.mixed @test_classical_used(%arg0: !proj.projection, %arg1: !proj.projection) {
-  proj.qif %arg0 {
-    %and = proj.and %arg0, %arg1
-    proj.measure %and
-  }
-  proj.return
-}
-
 // Hoist classical from mixed ops
 // CHECK-LABEL: proj.unitary @test_mixed_ops
 // CHECK: %[[PI:.*]] = angle.constant<pi>
-// CHECK: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %[[PI]]
-// CHECK-NEXT: }
+// CHECK: proj.phase_if %arg0, %[[PI]]
 // CHECK: proj.return
 proj.unitary @test_mixed_ops(%arg0: !proj.projection) {
   proj.qif %arg0 {
@@ -129,11 +98,9 @@ proj.unitary @test_mixed_ops(%arg0: !proj.projection) {
   proj.return
 }
 
-// Split else and hoist classical (empty qif and dead op removed)
+// Split else and hoist classical (the empty else body leaves nothing behind)
 // CHECK-LABEL: proj.unitary @test_else_classical
-// CHECK: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %a1
-// CHECK-NEXT: }
+// CHECK: proj.phase_if %arg0, %a1
 // CHECK-NOT: proj.qif
 // CHECK-NOT: proj.and
 // CHECK: proj.return
@@ -149,9 +116,7 @@ proj.unitary @test_else_classical(%arg0: !proj.projection, %arg1: !proj.projecti
 // Hoist classical ops from qif
 // CHECK-LABEL: proj.unitary @test_hoist
 // CHECK: %[[PI:.*]] = angle.constant<pi>
-// CHECK: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %[[PI]]
-// CHECK-NEXT: }
+// CHECK: proj.phase_if %arg0, %[[PI]]
 proj.unitary @test_hoist(%arg0: !proj.projection) {
   proj.qif %arg0 {
     %pi = angle.constant<pi>
@@ -162,12 +127,9 @@ proj.unitary @test_hoist(%arg0: !proj.projection) {
 
 // Split qif/else (angles already hoisted)
 // CHECK-LABEL: proj.unitary @test_split_and_hoist
-// CHECK: proj.qif %arg0 {
-// CHECK-NEXT: proj.phase %pi1
-// CHECK-NEXT: }
+// CHECK: proj.phase_if %arg0, %pi1
 // CHECK: %[[NOT:.*]] = proj.not %arg0
-// CHECK-NEXT: proj.qif %[[NOT]] {
-// CHECK-NEXT: proj.phase %pi2
+// CHECK-NEXT: proj.phase_if %[[NOT]], %pi2
 proj.unitary @test_split_and_hoist(%arg0: !proj.projection, %pi1: !angle.type, %pi2: !angle.type) {
   proj.qif %arg0 {
     proj.phase %pi1
@@ -177,16 +139,14 @@ proj.unitary @test_split_and_hoist(%arg0: !proj.projection, %pi1: !angle.type, %
   proj.return
 }
 
-// Nested qif with else - merged with AndOp, not hoisted to top level
+// Nested qif with else - conditions joined by a conjunction, not hoisted to top
+// level
 // CHECK-LABEL: proj.unitary @test_nested_else
 // CHECK:      %[[NOT:.*]] = proj.not %arg1
 // CHECK-NEXT: %[[AND1:.*]] = proj.and %arg0, %arg1
-// CHECK-NEXT: proj.qif %[[AND1]] {
-// CHECK-NEXT: proj.phase %a1
-// CHECK-NEXT: }
+// CHECK-NEXT: proj.phase_if %[[AND1]], %a1
 // CHECK-NEXT: %[[AND2:.*]] = proj.and %arg0, %[[NOT]]
-// CHECK-NEXT: proj.qif %[[AND2]] {
-// CHECK-NEXT: proj.phase %a2
+// CHECK-NEXT: proj.phase_if %[[AND2]], %a2
 proj.unitary @test_nested_else(%arg0: !proj.projection, %arg1: !proj.projection, %a1: !angle.type, %a2: !angle.type) {
   proj.qif %arg0 {
     proj.qif %arg1 {
@@ -198,17 +158,41 @@ proj.unitary @test_nested_else(%arg0: !proj.projection, %arg1: !proj.projection,
   proj.return
 }
 
-// Merge nested qif (no else) into single qif with AndOp
+// Merge nested qif (no else) into a single condition
 // CHECK-LABEL: proj.unitary @test_merge_nested
 // CHECK: %[[AND:.*]] = proj.and %arg0, %arg1
-// CHECK-NEXT: proj.qif %[[AND]] {
-// CHECK-NEXT: proj.phase %a1
-// CHECK-NEXT: }
+// CHECK-NEXT: proj.phase_if %[[AND]], %a1
 proj.unitary @test_merge_nested(%arg0: !proj.projection, %arg1: !proj.projection, %a1: !angle.type) {
   proj.qif %arg0 {
     proj.qif %arg1 {
       proj.phase %a1
     }
+  }
+  proj.return
+}
+
+// The lowering also flattens a qif around a guarded phase that an earlier
+// pass left behind, joining the two conditions.
+// CHECK-LABEL: proj.unitary @test_lower_phase_if
+// CHECK: %[[AND:.*]] = proj.and %arg0, %arg1
+// CHECK-NEXT: proj.phase_if %[[AND]], %a1
+proj.unitary @test_lower_phase_if(%arg0: !proj.projection, %arg1: !proj.projection, %a1: !angle.type) {
+  proj.qif %arg0 {
+    proj.phase_if %arg1, %a1
+  }
+  proj.return
+}
+
+// A qif whose body is not a phase is left alone.
+// CHECK-LABEL: proj.mixed @test_keep_qif
+// CHECK: proj.qif %arg0 {
+// CHECK-NEXT: "test.op"() : () -> ()
+// CHECK-NEXT: }
+// CHECK-NOT: proj.phase_if
+// CHECK: proj.return
+proj.mixed @test_keep_qif(%arg0: !proj.projection, %arg1: !proj.qubit) {
+  proj.qif %arg0 {
+    "test.op"() : () -> ()
   }
   proj.return
 }

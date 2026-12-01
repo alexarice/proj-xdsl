@@ -23,10 +23,10 @@ def get_all_passes() -> dict[str, Callable[[], type[ModulePass]]]:
 
         return LegaliseXorAndPass
 
-    def get_lower_qif_xor():
-        from projxdsl.transforms.lower_qif_xor import LowerQifXorPass
+    def get_lower_phase_if_xor():
+        from projxdsl.transforms.lower_phase_if_xor import LowerPhaseIfXorPass
 
-        return LowerQifXorPass
+        return LowerPhaseIfXorPass
 
     def get_lower_compound_measurement():
         from projxdsl.transforms.lower_compound_measurement import (
@@ -44,7 +44,7 @@ def get_all_passes() -> dict[str, Callable[[], type[ModulePass]]]:
         "func-inline": get_func_inline,
         "simplify-qif": get_simplify_qif,
         "legalise-xor-and": get_legalise_xor_and,
-        "lower-qif-xor": get_lower_qif_xor,
+        "lower-phase-if-xor": get_lower_phase_if_xor,
         "lower-compound-measurement": get_lower_compound_measurement,
         "proj-pipeline": get_proj_pipeline,
     }
