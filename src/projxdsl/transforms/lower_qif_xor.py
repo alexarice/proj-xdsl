@@ -225,9 +225,10 @@ class LowerQifXorPass(ModulePass):
     exclusive-or is computed onto an ancilla, used as the condition, then
     uncomputed. A nested exclusive-or is lowered first, so an exclusive-or is
     only eligible when none of its operands already holds one: each then needs
-    a single ancilla, and the condition cannot grow without bound. One
-    exclusive-or is lowered per `proj.qif`: run the pass again for conditions
-    with more than one.
+    a single ancilla, and the condition cannot grow without bound.
+
+    The rewrite is applied until no `proj.qif` changes any more, so a condition
+    with several exclusive-ors is fully lowered in one run.
     """
 
     name = "lower-qif-xor"
@@ -239,6 +240,4 @@ class LowerQifXorPass(ModulePass):
                 [SplitQifXorPiPattern(), AddAncillaForXorPattern()],
                 ctx=ctx,
             ),
-            apply_recursively=False,
-            walk_reverse=False,
         ).rewrite_module(op)

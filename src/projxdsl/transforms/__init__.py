@@ -28,9 +28,15 @@ def get_all_passes() -> dict[str, Callable[[], type[ModulePass]]]:
 
         return LowerQifXorPass
 
+    def get_proj_pipeline():
+        from projxdsl.transforms.pipeline import ProjPipelinePass
+
+        return ProjPipelinePass
+
     return {
         "func-inline": get_func_inline,
         "simplify-qif": get_simplify_qif,
         "legalise-xor-and": get_legalise_xor_and,
         "lower-qif-xor": get_lower_qif_xor,
+        "proj-pipeline": get_proj_pipeline,
     }

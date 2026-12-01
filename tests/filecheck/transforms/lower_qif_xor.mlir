@@ -5,9 +5,7 @@
 // CHECK-LABEL: proj.mixed @and_xor
 // CHECK-NEXT:    %[[EA:.*]] = proj.eq %a : !proj.qubit
 // CHECK-NEXT:    %[[EB:.*]] = proj.eq %b : !proj.qubit
-// CHECK-NEXT:    proj.xor %[[EA]], %[[EB]]
 // CHECK-NEXT:    %[[EC:.*]] = proj.eq %c : !proj.qubit
-// CHECK-NEXT:    proj.and
 // CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
 // CHECK-NEXT:    %[[A1:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[C1:.*]] = proj.and %[[A1]], %[[EA]]
@@ -48,9 +46,8 @@ proj.mixed @and_xor(%a: !proj.qubit, %b: !proj.qubit, %c: !proj.qubit, %pi: !ang
 // A condition that is a top level exclusive-or guarded by a phase of pi is
 // split into one qif per operand, which needs no ancilla.
 // CHECK-LABEL: proj.mixed @top_level_xor
-// CHECK:         %[[EA:.*]] = proj.eq %a : !proj.qubit
+// CHECK-NEXT:    %[[EA:.*]] = proj.eq %a : !proj.qubit
 // CHECK-NEXT:    %[[EB:.*]] = proj.eq %b : !proj.qubit
-// CHECK-NEXT:    %[[X:.*]] = proj.xor %[[EA]], %[[EB]]
 // CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    proj.qif %[[EA]] {
 // CHECK-NEXT:      proj.phase %[[PI]]
@@ -73,9 +70,8 @@ proj.mixed @top_level_xor(%a: !proj.qubit, %b: !proj.qubit) {
 // A top level exclusive-or guarded by any other angle still needs an ancilla:
 // only the phase of pi allows splitting without one.
 // CHECK-LABEL: proj.mixed @top_level_xor_not_pi
-// CHECK:         %[[EA:.*]] = proj.eq %a : !proj.qubit
+// CHECK-NEXT:    %[[EA:.*]] = proj.eq %a : !proj.qubit
 // CHECK-NEXT:    %[[EB:.*]] = proj.eq %b : !proj.qubit
-// CHECK-NEXT:    %[[X:.*]] = proj.xor %[[EA]], %[[EB]]
 // CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
 // CHECK-NEXT:    %[[A1:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[C1:.*]] = proj.and %[[A1]], %[[EA]]
@@ -111,16 +107,13 @@ proj.mixed @top_level_xor_not_pi(%a: !proj.qubit, %b: !proj.qubit, %theta: !angl
 }
 
 // An exclusive-or nested inside a conjunction under another exclusive-or is
-// lowered first: the outer exclusive-or is not eligible, so the inner one is
-// computed onto an ancilla and the condition keeps the outer exclusive-or.
+// lowered first, then the exclusive-or that replaces it, so both get an
+// ancilla in a single run.
 // CHECK-LABEL: proj.mixed @xor_of_and_of_xor
-// CHECK:         %[[EA:.*]] = proj.eq %a : !proj.qubit
+// CHECK-NEXT:    %[[EA:.*]] = proj.eq %a : !proj.qubit
 // CHECK-NEXT:    %[[EB:.*]] = proj.eq %b : !proj.qubit
 // CHECK-NEXT:    %[[EC:.*]] = proj.eq %c : !proj.qubit
 // CHECK-NEXT:    %[[ED:.*]] = proj.eq %d : !proj.qubit
-// CHECK-NEXT:    %[[X:.*]] = proj.xor %[[EA]], %[[EB]]
-// CHECK-NEXT:    %[[AND:.*]] = proj.and %[[X]], %[[EC]]
-// CHECK-NEXT:    %[[Y:.*]] = proj.xor %[[AND]], %[[ED]]
 // CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
 // CHECK-NEXT:    %[[M1:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[C1:.*]] = proj.and %[[M1]], %[[EA]]
@@ -135,10 +128,29 @@ proj.mixed @top_level_xor_not_pi(%a: !proj.qubit, %b: !proj.qubit, %theta: !angl
 // CHECK-NEXT:      proj.phase %[[P2]]
 // CHECK-NEXT:    }
 // CHECK-NEXT:    %[[O1:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<one>
-// CHECK-NEXT:    %[[C3:.*]] = proj.and %[[O1]], %[[EC]]
-// CHECK-NEXT:    %[[ORIG:.*]] = proj.xor %[[C3]], %[[ED]]
-// CHECK-NEXT:    proj.qif %[[ORIG]] {
+// CHECK-NEXT:    %[[AND1:.*]] = proj.and %[[O1]], %[[EC]]
+// CHECK-NEXT:    %[[B:.*]] = proj.alloc<zero> : !proj.qubit
+// CHECK-NEXT:    %[[M3:.*]] = proj.eq %[[B]] : !proj.qubit, #proj.state<minus>
+// CHECK-NEXT:    %[[C3:.*]] = proj.and %[[M3]], %[[AND1]]
+// CHECK-NEXT:    %[[P3:.*]] = angle.constant<pi>
+// CHECK-NEXT:    %[[M4:.*]] = proj.eq %[[B]] : !proj.qubit, #proj.state<minus>
+// CHECK-NEXT:    %[[C4:.*]] = proj.and %[[M4]], %[[ED]]
+// CHECK-NEXT:    %[[P4:.*]] = angle.constant<pi>
+// CHECK-NEXT:    proj.qif %[[C3]] {
+// CHECK-NEXT:      proj.phase %[[P3]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.qif %[[C4]] {
+// CHECK-NEXT:      proj.phase %[[P4]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    %[[O2:.*]] = proj.eq %[[B]] : !proj.qubit, #proj.state<one>
+// CHECK-NEXT:    proj.qif %[[O2]] {
 // CHECK-NEXT:      proj.phase %theta
+// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.qif %[[C3]] {
+// CHECK-NEXT:      proj.phase %[[P3]]
+// CHECK-NEXT:    }
+// CHECK-NEXT:    proj.qif %[[C4]] {
+// CHECK-NEXT:      proj.phase %[[P4]]
 // CHECK-NEXT:    }
 // CHECK-NEXT:    proj.qif %[[C1]] {
 // CHECK-NEXT:      proj.phase %[[P1]]
@@ -164,12 +176,11 @@ proj.mixed @xor_of_and_of_xor(%a: !proj.qubit, %b: !proj.qubit, %c: !proj.qubit,
 // An exclusive-or of conjunctions guarded by pi is split, so it needs no
 // ancilla.
 // CHECK-LABEL: proj.mixed @xor_of_ands
-// CHECK:         %[[EA:.*]] = proj.eq %a : !proj.qubit
+// CHECK-NEXT:    %[[EA:.*]] = proj.eq %a : !proj.qubit
 // CHECK-NEXT:    %[[EB:.*]] = proj.eq %b : !proj.qubit
 // CHECK-NEXT:    %[[EC:.*]] = proj.eq %c : !proj.qubit
 // CHECK-NEXT:    %[[L:.*]] = proj.and %[[EA]], %[[EB]]
 // CHECK-NEXT:    %[[R:.*]] = proj.and %[[EB]], %[[EC]]
-// CHECK-NEXT:    %[[X:.*]] = proj.xor %[[L]], %[[R]]
 // CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    proj.qif %[[L]] {
 // CHECK-NEXT:      proj.phase %[[PI]]
@@ -194,10 +205,8 @@ proj.mixed @xor_of_ands(%a: !proj.qubit, %b: !proj.qubit, %c: !proj.qubit) {
 
 // An exclusive-or with a constant operand is lowered too.
 // CHECK-LABEL: proj.mixed @xor_with_constant
-// CHECK:         %[[EA:.*]] = proj.eq %a : !proj.qubit
+// CHECK-NEXT:    %[[EA:.*]] = proj.eq %a : !proj.qubit
 // CHECK-NEXT:    %[[T:.*]] = proj.constant true
-// CHECK-NEXT:    %[[X:.*]] = proj.xor %[[EA]], %[[T]]
-// CHECK-NEXT:    %{{.*}} = proj.and %[[X]], %[[EA]]
 // CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
 // CHECK-NEXT:    %[[M1:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
 // CHECK-NEXT:    %[[C1:.*]] = proj.and %[[M1]], %[[EA]]
@@ -235,16 +244,13 @@ proj.mixed @xor_with_constant(%a: !proj.qubit, %pi: !angle.type) {
 }
 
 // Only the connectives on the path to the exclusive-or are rebuilt: the
-// conjunction that does not use it is kept as it is, so it is still defined
-// only once.
+// conjunction that does not use it is kept as it is.
 // CHECK-LABEL: proj.mixed @unchanged_conjunct_kept
-// CHECK:         %[[EA:.*]] = proj.eq %a : !proj.qubit
+// CHECK-NEXT:    %[[EA:.*]] = proj.eq %a : !proj.qubit
 // CHECK-NEXT:    %[[EB:.*]] = proj.eq %b : !proj.qubit
-// CHECK-NEXT:    %[[X:.*]] = proj.xor %[[EA]], %[[EB]]
 // CHECK-NEXT:    %[[EC:.*]] = proj.eq %c : !proj.qubit
 // CHECK-NEXT:    %[[ED:.*]] = proj.eq %d : !proj.qubit
 // CHECK-NEXT:    %[[REST:.*]] = proj.and %[[EC]], %[[ED]]
-// CHECK-NEXT:    %{{.*}} = proj.and %[[X]], %[[REST]]
 // CHECK-NEXT:    %[[PI:.*]] = angle.constant<pi>
 // CHECK-NEXT:    %[[A:.*]] = proj.alloc<zero> : !proj.qubit
 // CHECK-NEXT:    %[[M1:.*]] = proj.eq %[[A]] : !proj.qubit, #proj.state<minus>
