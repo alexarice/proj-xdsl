@@ -421,7 +421,7 @@ class PhaseOp(IRDLOperation, HasCanonicalizationPatternsInterface):
 
 
 @irdl_op_definition
-class PhaseIfOp(IRDLOperation):
+class PhaseIfOp(IRDLOperation, HasCanonicalizationPatternsInterface):
     """
     Phase operation guarded by a projection.
     Only allowed in unitary and mixed functions.
@@ -438,6 +438,12 @@ class PhaseIfOp(IRDLOperation):
 
     def __init__(self, condition: SSAValue, angle: SSAValue):
         super().__init__(operands=[condition, angle])
+
+    @classmethod
+    def get_canonicalization_patterns(cls) -> tuple[RewritePattern, ...]:
+        from projxdsl.dialects.proj.canonicalize import RemoveZeroPhaseIfPattern
+
+        return (RemoveZeroPhaseIfPattern(),)
 
 
 @irdl_op_definition

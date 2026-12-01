@@ -430,3 +430,12 @@ func.func @test_phase_before_terminator(%arg0: !proj.projection, %a1: !angle.typ
   }
   func.return
 }
+
+// Test: A guarded phase by a known angle of zero has no effect and is removed
+// CHECK-LABEL: func.func @test_phase_if_zero
+// CHECK-NOT: proj.phase_if
+func.func @test_phase_if_zero(%arg0: !proj.projection) {
+  %zero = angle.constant<0pi>
+  proj.phase_if %arg0, %zero
+  func.return
+}

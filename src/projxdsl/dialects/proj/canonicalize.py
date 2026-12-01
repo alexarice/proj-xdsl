@@ -9,6 +9,7 @@ from xdsl.pattern_rewriter import (
 )
 from xdsl.rewriter import InsertPoint
 from xdsl.traits import ConstantLike
+from xdsl_quantum.dialects.angle.attrs import AngleAttr
 from xdsl_quantum.dialects.angle.ops import AddAngleOp
 
 from projxdsl.dialects.proj.attrs import StateAttr
@@ -18,6 +19,7 @@ from projxdsl.dialects.proj.ops import (
     EqOp,
     NotOp,
     OrOp,
+    PhaseIfOp,
     PhaseOp,
     QifOp,
     VariadicLogicOp,
@@ -269,6 +271,29 @@ class RemoveEmptyQifPattern(RewritePattern):
             return
 
         rewriter.erase(op, safe_erase=False)
+
+
+class RemoveZeroPhaseIfPattern(RewritePattern):
+    """
+    Remove a guarded phase by a known angle of zero.
+
+    Converts:
+      phase_if p, 0pi  =>  (nothing)
+
+    Phasing by zero multiplies by one, so the operation has no effect whatever
+    the projection is.
+    """
+
+    @op_type_rewrite_pattern
+    def match_and_rewrite(self, op: PhaseIfOp, rewriter: PatternRewriter, /):
+        angle = ConstantLike.get_constant_value(op.angle)
+        if not isinstance(angle, AngleAttr):
+            return
+
+        if angle.data != 0.0:
+            return
+
+        rewriter.erase(op)
 
 
 class HoistAndMergePhasePattern(RewritePattern):
